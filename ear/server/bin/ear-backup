@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""AIOS Ear backup (encrypted, second physical disk).
+
+  ear-backup           nightly: DB snapshot (14 kept) + mirror of transcripts, voiceprints, enrolment clips, eval data,
+                       keys, screens, config and glossary into /Volumes/Ear-Backup (AES-256 sparsebundle on the Scratch
+                       USB disk, unlocked with the same Keychain item as Capture-Private). Raw audio is not backed up
+                       (quarantine is short-lived by design).
+  ear-backup --drill   restore drill: newest DB snapshot -> temp dir, integrity check, row counts vs live, files present.
+Status (no secrets) -> ~/ai/autostart/logs/ear-backup-status.json; failures -> Telegram alert.
+"""
+import json, os, shutil, sqlite3, subprocess, sys, tempfile, time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+IMG = "/Volumes/Scratch/Ear-Backup.sparsebundle"
+MNT = Path("/Volumes/Ear-Backup")
+CP = Path("/Volumes/Capture-Private")
+SERVER = Path(__file__).resolve().parents[1]
+STATUS = Path.home() / "ai/autostart/logs/ear-backup-status.json"
+KEEP = 14
+MIRRORS = ["transcripts", "enroll", "eval", "keys", "screens", "screentime"]
+TABLES = ["chunks", "conversations", "commitments", "people", "person_prints", "facts", "threads", "thread_events"]
+
+
+def _alert(title, body):
+    try:
+        from ear import alerts
+        alerts.alert("ear_backup_failed", title, body)
+    except Exception:
+        pass
+
+
+def _mount() -> bool:
+    """Returns True if this run attached the image (so it detaches it afterwards)."""
+    if MNT.exists() and os.path.ismount(MNT):
+        return False
+    pw = subprocess.run(["security", "find-generic-password", "-a", "me", "-s", "aios-ear-capture-private", "-w"],
+                        capture_output=True, text=True, check=True).stdout.strip()
+    subprocess.run(["hdiutil", "attach", "-stdinpass", "-nobrowse", "-owners", "on", IMG], input=pw, text=True,
+                   capture_output=True, check=True)
+    return True
+
+
+def _counts(db: Path) -> dict:
+    c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    out = {}
+    for t in TABLES:
+        try:
+            out[t] = c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+        except Exception:
+            out[t] = None
+    c.close()
+    return out
+
+
+def backup() -> dict:
+    t0 = time.time()
+    if not os.path.ismount(CP):
+        raise RuntimeError("Capture-Private is not mounted")
+    attached = _mount()
+    try:
+        (MNT / "db").mkdir(exist_ok=True)
+        snap = MNT / "db" / f"ear-{time.strftime('%Y%m%d-%H%M')}.db"
+        src = sqlite3.connect(str(CP / "db" / "ear.db"), timeout=60)
+        dst = sqlite3.connect(str(snap))
+        src.backup(dst)                                    # consistent online snapshot
+        dst.close(); src.close()
+        ok = sqlite3.connect(str(snap)).execute("PRAGMA quick_check").fetchone()[0]
+        if ok != "ok":
+            raise RuntimeError(f"snapshot failed its check: {ok}")
+        for old in sorted((MNT / "db").glob("ear-*.db"))[:-KEEP]:
+            old.unlink()
+        for f in (CP / "db").glob("*.npy"):                # Your voiceprints
+            (MNT / "voiceprints").mkdir(exist_ok=True)
+            shutil.copy2(f, MNT / "voiceprints" / f.name)
+        for d in MIRRORS:
+            if (CP / d).exists():
+                subprocess.run(["rsync", "-a", "--delete", "--exclude", "*.bak-*", f"{CP / d}/", f"{MNT / d}/"], check=True,
+                               capture_output=True)
+        (MNT / "config").mkdir(exist_ok=True)
+        shutil.copy2(SERVER / "config" / "ear.yaml", MNT / "config" / "ear.yaml")
+        g = Path("/Volumes/Vault/Vault/95-AIOS/ear/glossary.yaml")
+        if g.exists():
+            shutil.copy2(g, MNT / "config" / "glossary.yaml")
+        man = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "snapshot": snap.name, "counts": _counts(snap),
+               "snapshots_kept": len(list((MNT / "db").glob("ear-*.db"))),
+               "size_mb": round(sum(f.stat().st_size for f in MNT.rglob("*") if f.is_file()) / 1e6, 1),
+               "secs": round(time.time() - t0, 1)}
+        (MNT / "MANIFEST.json").write_text(json.dumps(man, indent=1))
+        return man
+    finally:
+        if attached:
+            subprocess.run(["hdiutil", "detach", str(MNT)], capture_output=True)
+
+
+def drill() -> dict:
+    attached = _mount()
+    try:
+        snaps = sorted((MNT / "db").glob("ear-*.db"))
+        if not snaps:
+            raise RuntimeError("no snapshot to restore")
+        tmp = Path(tempfile.mkdtemp(dir=str(CP / "tmp") if (CP / "tmp").exists() else None))   # stays on the encrypted volume
+        restored = tmp / "ear.db"
+        shutil.copy2(snaps[-1], restored)
+        integ = sqlite3.connect(str(restored)).execute("PRAGMA integrity_check").fetchone()[0]
+        got, live = _counts(restored), _counts(CP / "db" / "ear.db")
+        tr = list((MNT / "transcripts").rglob("*.json"))
+        res = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "snapshot": snaps[-1].name, "integrity": integ, "restored_counts": got,
+               "live_counts": live, "transcripts_in_backup": len(tr),
+               "passed": integ == "ok" and all((got[t] or 0) <= (live[t] or 0) and (got[t] or 0) > 0 for t in ("chunks", "conversations"))}
+        shutil.rmtree(tmp, ignore_errors=True)
+        return res
+    finally:
+        if attached:
+            subprocess.run(["hdiutil", "detach", str(MNT)], capture_output=True)
+
+
+if __name__ == "__main__":
+    mode = "drill" if "--drill" in sys.argv else "backup"
+    st = json.loads(STATUS.read_text()) if STATUS.exists() else {}
+    try:
+        r = drill() if mode == "drill" else backup()
+        st[mode] = r | {"ok": r.get("passed", True)}
+        if mode == "drill" and not r["passed"]:
+            _alert("Ear restore drill FAILED", json.dumps(r)[:600])
+    except Exception as e:
+        st[mode] = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "ok": False, "error": str(e)[:300]}
+        _alert(f"Ear {mode} failed", str(e)[:300])
+    STATUS.write_text(json.dumps(st, indent=1))
+    print(json.dumps(st[mode], indent=1))

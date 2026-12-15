@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-label="AIOS: A personal AI operating system you run on your own hardware">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(265,70%,18%)"/>
+      <stop offset="0.55" stop-color="hsl(290,65%,26%)"/>
+      <stop offset="1" stop-color="hsl(320,70%,34%)"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.85" cy="0.15" r="0.6">
+      <stop offset="0" stop-color="hsl(305,90%,70%)" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="hsl(305,90%,70%)" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#ffffff" stroke-opacity="0.06"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="400" rx="24" fill="url(#bg)"/>
+  <rect width="1280" height="400" rx="24" fill="url(#grid)"/>
+  <rect width="1280" height="400" rx="24" fill="url(#glow)"/>
+  <g font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="80" y="150" font-size="72" font-weight="800" fill="#ffffff" letter-spacing="-1.5">AIOS</text>
+    <text x="80" y="210" font-size="28" fill="#ffffff" fill-opacity="0.85">A personal AI operating system you run on your own hardware</text>
+    <g transform="translate(80,296)"><rect width="114" height="38" rx="19" fill="#ffffff" fill-opacity="0.10" stroke="#ffffff" stroke-opacity="0.25"/><text x="57" y="25" text-anchor="middle" font-size="16" fill="#ffffff" fill-opacity="0.92">LLM router</text></g><g transform="translate(206,296)"><rect width="77" height="38" rx="19" fill="#ffffff" fill-opacity="0.10" stroke="#ffffff" stroke-opacity="0.25"/><text x="39" y="25" text-anchor="middle" font-size="16" fill="#ffffff" fill-opacity="0.92">Agents</text></g><g transform="translate(295,296)"><rect width="114" height="38" rx="19" fill="#ffffff" fill-opacity="0.10" stroke="#ffffff" stroke-opacity="0.25"/><text x="57" y="25" text-anchor="middle" font-size="16" fill="#ffffff" fill-opacity="0.92">Local LLMs</text></g><g transform="translate(421,296)"><rect width="96" height="38" rx="19" fill="#ffffff" fill-opacity="0.10" stroke="#ffffff" stroke-opacity="0.25"/><text x="48" y="25" text-anchor="middle" font-size="16" fill="#ffffff" fill-opacity="0.92">Obsidian</text></g><g transform="translate(529,296)"><rect width="142" height="38" rx="19" fill="#ffffff" fill-opacity="0.10" stroke="#ffffff" stroke-opacity="0.25"/><text x="71" y="25" text-anchor="middle" font-size="16" fill="#ffffff" fill-opacity="0.92">Voice capture</text></g>
+  </g>
+  <g transform="translate(1060,120)" opacity="0.9">
+    <circle cx="60" cy="60" r="58" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2"/>
+    <circle cx="60" cy="60" r="38" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="2"/>
+    <circle cx="60" cy="60" r="16" fill="#ffffff" fill-opacity="0.85"/>
+  </g>
+</svg>

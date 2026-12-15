@@ -1,0 +1,183 @@
+# AIOS Ear — server configuration. Nothing in code is hardcoded that belongs here.
+server:
+  bind_loopback: 127.0.0.1
+  bind_tailnet: 100.64.0.10      # F10 fallback: phone can hit http://<tailnet-ip>:8830 if MagicDNS fails
+  port: 8830
+  public_base: https://aios-host.your-tailnet.ts.net/ear   # via `tailscale serve` (tailnet only, never Funnel)
+  max_upload_mb: 200
+
+paths:
+  vault_mount: /Volumes/Vault
+  vault_marker: /Volumes/Vault/Vault/.obsidian
+  capture_private: /Volumes/Vault/Capture-Private     # symlink -> /Volumes/Capture-Private (AES-256 sparsebundle)
+  app_vault: /Volumes/Vault/Vault
+  capture_notes: 00-Inbox/Capture
+  call_notes: 00-Inbox/Calls
+  whisper_models: /Volumes/Vault/models/whisper
+  logs: ~/ai/autostart/logs
+
+# F7 / §11 #1 — pilot deletion policy
+retention:
+  pilot_until: "2026-01-01"         # set to ~2 weeks after go-live; after this, audio is deleted immediately after verify
+  pilot_quarantine_hours: 72
+  # gate-failed chunks are kept in quarantine until `ear-admin retry|release` — never auto-deleted
+
+whisper:
+  binary: /opt/homebrew/bin/whisper-cli
+  model: ggml-hinglish-prime.bin   # Oriserve/Whisper-Hindi2Hinglish-Prime (large-v3 fine-tune, Apache-2.0): Roman-script Hinglish; best on real Hinglish audio in testing
+  rerun_model: ggml-large-v3.bin
+  vad_model: ggml-silero-v5.1.2.bin
+  language: en                      # Prime is trained with language=en and writes Hinglish in Roman script. 'auto' = old en/hi pick logic
+  allowed_languages: [en, hi, ur]   # auto-detect outside this set -> re-decode as en and hi, keep the more confident
+  threads: 8                  # 4 was tried 2026-10-04: slower than real time (a 290 s clip took 6+ min); keep 8
+  no_speech_threshold: 0.6
+  entropy_threshold: 2.4            # whisper.cpp's compression-ratio analogue
+  logprob_threshold: -1.0
+  temperature_inc: 0.2              # rising fallback schedule 0.0, 0.2, 0.4 ...
+  max_context: 0                    # == condition_on_previous_text = false
+  rerun:
+    no_speech_threshold: 0.8
+    beam_size: 5
+    temperature_inc: 0.2
+
+quality_gate:
+  min_avg_logprob: -1.1
+  max_compression_ratio: 2.4
+  max_repeat_ngram_share: 0.35      # share of 4-grams that are repeats
+  max_same_segment_repeats: 3
+  wpm_min: 25
+  wpm_max: 260
+  duration_tolerance_s: 3.0
+  stock_phrases:                    # classic whisper hallucinations on silence/noise
+    - "thank you for watching"
+    - "thanks for watching"
+    - "please subscribe"
+    - "subtitles by"
+    - "like and subscribe"
+    - "amara.org"
+    - "transcribed by"
+
+llm:
+  ollama: http://127.0.0.1:11434
+  model: qwen3.6:35b-a3b-32k
+  timeout_s: 600
+
+scheduling:
+  transcribe_lanes: 1          # 2 lanes = 2 Whispers sharing the GPU: measured 6 chunks/h vs 12 with 1 lane (2026-10-04).
+                               # Speed comes from overlapping diarization (CPU) with Whisper (GPU) inside one chunk instead.
+  heavy_model_markers: ["70b"]      # if one of these is loaded in Ollama, ambient work waits (F16)
+  ambient_max_defer_minutes: 120
+  backlog_alert_hours: 4
+
+watchdog:
+  heartbeat_stale_minutes: 15
+  not_capturing_minutes: 15
+  waking_hours: ["07:30", "23:30"]  # local time
+  timezone: Asia/Kolkata       # your IANA time zone
+  phone_backlog_alert_hours: 2
+  realert_minutes: 60
+
+owner:                       # who this memory belongs to (every model pass is written from their point of view)
+  name: Me                   # the speaker label for the enrolled owner voice
+  about: >-
+    Describe yourself in two or three sentences: your work, your projects and the languages you speak.
+    Every local-model pass (summaries, to-dos, facts, daily debrief) reads this for grounding.
+    Example: runs operations for a training company (teaching, admin, mentor coordination), builds two side
+    projects and a private AI system, works in English and Hindi, mostly on video calls.
+
+taxonomy:
+  - company-teaching
+  - company-admin
+  - company-mentor-coordination
+  - venture-a
+  - website
+  - venture-b
+  - lms-build
+  - other-venture
+  - aios-build               # AIOS / AIOS Ear / automation work
+  - personal
+  - family
+  - job-search
+  - media-background
+  - unclassified
+
+alerts:
+  telegram_env: ~/ai/router/.env    # TELEGRAM_BOT_TOKEN + TELEGRAM_ALLOWED_CHAT (router's bot, create one with @BotFather)
+
+hourly:
+  session_gap_min: 10        # chunks closer than this belong to the same conversation
+  meeting_min_minutes: 10    # an ambient session this long (or with >= 2 speakers) gets a meeting note
+  plan_every_hours: 2        # "plan of action" cadence inside the hourly digest
+
+speaker_id:
+  # Voice models per source (2026-09-24). Vectors from different models are never compared.
+  #  phone/calls: WeSpeaker ResNet34 (tuned 2026-09-23: the user's clips 0.83-0.98, others 0.45-0.71).
+  #  meetings:    3D-Speaker CAM++ zh+en. On 54 hand-labelled lines of a Teams stand-up: 83% vs 78% nearest-person,
+  #               ~10x larger decision margin, 2x faster. It over-split phone audio (17-20 clusters per 5 min) and
+  #               missed the user in 4/10 phone chunks, so it is used for meetings only.
+  embedding_model: wespeaker_en_voxceleb_resnet34_LM
+  meeting_embedding_model: 3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced
+  models:
+    wespeaker_en_voxceleb_resnet34_LM:
+      match_threshold: 0.80
+      # 2026-09-24: different people on the same device score up to 0.875 (p90) with this model, and a 0.78 threshold
+      # put colleagues' names on reels. Naming anyone but the user needs near-certainty; never propagated automatically.
+      person_threshold: 0.92
+      person_margin: 0.05
+      cluster_threshold: 0.6
+      auto_relabel: false
+    3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced:
+      # tuned on the labelled stand-up: 43 right, 4 wrong, 7 unnamed of 54 (a wrong name costs 3x an unnamed)
+      match_threshold: 0.55   # owner only if >= this AND the owner score beats every known person
+      person_threshold: 0.76
+      person_margin: 0.05
+      cluster_threshold: 0.8  # sweep 0.5-1.0 on Teams audio: fewest people split, 2/31 lines merged
+
+fragments:
+  min_words_for_summary: 25  # shorter chunks are summarised at conversation level (hourly/daily), not alone
+
+soak:
+  started: "2026-09-24"      # Stage 5: 7 days unattended; daily line in the morning Telegram, verdict on day 7
+  min_free_gb: 20
+
+mac:
+  screen_only_devices: [studio]   # screen memory only — these Macs never record meeting audio
+  min_version: "1.5.0"      # older Mac apps get capture disabled via heartbeat (two versions running = every meeting twice)
+  capture_enabled: true      # kill switch for AIOS Ear on the laptop (applies within ~60 s via heartbeat)
+
+# Meeting/call minutes templates, chosen by the conversation's category (item 8). Sections become the minutes' headings.
+templates:
+  default: ["Summary", "Decisions", "Action items (Owner — task — deadline as said)", "Open questions"]
+  company-mentor-coordination: ["Summary", "Mentor / batch status", "Learner issues raised", "Decisions", "Action items (Owner — task — deadline as said)", "Escalations or risks"]
+  company-teaching: ["Summary", "What was taught / discussed", "Student questions & confusion points", "Follow-ups for next session"]
+  company-admin: ["Summary", "Decisions", "Scheduling / logistics changes", "Action items (Owner — task — deadline as said)", "Open questions"]
+  venture-a: ["Summary", "Client / candidate needs", "Pricing & commercials mentioned", "Decisions", "Next steps (Owner — task — deadline as said)", "Risks / objections"]
+  job-search: ["Summary", "Role & company", "What they asked / what I said", "Compensation & terms mentioned", "Next steps", "My impressions"]
+  family: ["Summary", "Plans & arrangements", "Anything to remember"]
+  personal: ["Summary", "Plans & arrangements", "Anything to remember"]
+
+calendar:
+  brief_minutes_before: 15
+  ics_urls: []               # optional: private iCal links (Google Calendar → Settings → Secret address in iCal format)
+
+embeddings:
+  model: qwen3-embedding:0.6b   # multilingual (Hindi/Hinglish/English); was nomic-embed-text (English only) until
+                               # 2026-09-26 — old vectors are re-embedded in the background (brain.reembed)
+
+mcp:
+  port: 8831
+  allow_transcripts: false   # external AI tools can browse the web → raw transcripts stay on the home server Mac (brief §5.5)
+  allow_writes: true         # mark to-dos done / add facts from Claude etc.
+
+# Names and jargon: primes Whisper (--prompt) and drives the sound-alike spelling fix (ear/vocab.py). Edit freely.
+vocabulary:
+  names: [Me, Maya, Alex, Jordan, Priya, Sam, Rahul, Meera]          # people you talk to often (example values)
+  terms: [LMS, AIOS, CRM, NPS, CSAT, cohort, mentor, ATS, LinkedIn, WhatsApp]
+  whisper_prompt: true
+  spelling_fix: true
+  glossary: /Volumes/Vault/Vault/95-AIOS/ear/glossary.yaml   # user-editable; known mis-hearings + canonical terms
+  self_names: [Me]          # every way the transcriber might spell YOUR name; all map to the owner
+
+# Screen memory (Rewind) — Mac app captures once a minute while active; images encrypted on the home server Mac
+screen:
+  keep_image_days: 30

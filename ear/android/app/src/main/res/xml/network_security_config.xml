@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HTTPS everywhere (tailnet cert via `tailscale serve`). The ONLY cleartext allowed is the F10 fallback to the
+     home server Mac's tailnet IP — that traffic is already WireGuard-encrypted inside Tailscale. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">100.64.0.10</domain>
+    </domain-config>
+</network-security-config>

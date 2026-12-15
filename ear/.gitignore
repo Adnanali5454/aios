@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+*.pyc
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore/
+*.jks
+*.keystore
+.DS_Store
+*.apk
+
+# build output and local backups (never in the repo)
+mac/.build/
+mac/release/
+mac/dist/
+*.bak
+*.bak-*
+*.bak[0-9]*
+*.disabled-*

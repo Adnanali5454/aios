@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>dev.aios.aios-ear-mount</string>
+  <key>ProgramArguments</key><array><string>$AIOS_HOME/server/bin/ear-mount</string></array>
+  <key>RunAtLoad</key><true/>
+  
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+  <key>StandardOutPath</key><string>$HOME/ai/autostart/logs/dev.aios.aios-ear-mount.log</string>
+  <key>StandardErrorPath</key><string>$HOME/ai/autostart/logs/dev.aios.aios-ear-mount.err.log</string>
+</dict></plist>

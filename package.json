@@ -1,0 +1,21 @@
+{
+  "name": "aios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A personal AI operating system that runs on a Mac you own: local-first LLM routing, file-based agents, an always-on scheduler and watchdog, and a private capture pipeline.",
+  "license": "MIT",
+  "author": "Syed Ali Adnan",
+  "workspaces": ["router", "agents"],
+  "scripts": {
+    "typecheck": "npm run typecheck -w router && npm run typecheck -w agents",
+    "test": "npm test -w router && npm test -w agents && node --test scheduler/test/*.test.js",
+    "agent": "npm run agent -w agents --"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.25.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}

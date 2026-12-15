@@ -1,0 +1,458 @@
+#!/usr/bin/python3
+"""AIOS Ear guardian — runs every 60 s (LaunchAgent dev.aios.aios-ear-guardian) and keeps the whole stack up.
+
+launchd's KeepAlive only restarts a process that EXITS. This covers the rest:
+  * the encrypted Capture-Private volume not mounted (mount agent runs once at login) -> re-mount
+  * a process that is alive but hung (server not answering, worker not beating, MCP not answering) -> restart
+  * dependencies down (Ollama, NATS) -> start them; NATS is never force-restarted while it is running (brief)
+  * `tailscale serve` routes /ear and /ear-mcp missing -> re-add them (tailnet only, never Funnel)
+  * an AIOS Ear LaunchAgent (or a sibling watchdog) not loaded -> load it
+  * scheduled runs (hourly :05, daily 07:45 / 23:50) missed while the Mac was off -> run them once healthy
+  * Docker Desktop not running -> open it (its containers restart via their restart policies)
+  * low disk space -> alert
+After a reboot it sends ONE Telegram report ("power restored, N/N checks green, caught up: …").
+A per-check circuit breaker stops restart loops after 3 failed fixes in 30 min and alerts once instead.
+Stdlib only, system python — it must keep working even if the app's venv is broken.
+"""
+import fcntl, json, os, socket, subprocess, sys, time, urllib.request
+from datetime import datetime, timedelta
+
+HOME = os.path.expanduser("~")
+UID = os.getuid()
+SERVER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LA = os.path.join(HOME, "Library/LaunchAgents")
+LOGDIR = os.path.join(HOME, "ai/autostart/logs")
+STATE = os.path.join(LOGDIR, "aios-ear-guardian.state.json")
+LOG = os.path.join(LOGDIR, "aios-ear-guardian.log")
+# the app-bundle binary fails under launchd ("Tailscale GUI failed to start", CLIError 3); the shim works
+TS = "/usr/local/bin/tailscale" if os.path.exists("/usr/local/bin/tailscale") else "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
+BEAT = os.path.join(LOGDIR, "aios-ear-worker.beat")
+BOOT_GRACE = 150          # s after boot before we start fixing things (launchd is still bringing agents up)
+WORKER_STALL = 25 * 60    # a long meeting transcription can block the loop for a while
+BREAKER_FIXES, BREAKER_WINDOW = 3, 30 * 60
+ALERT_AFTER = 4 * 60      # a check must fail this long before it is worth a message
+
+EAR_AGENTS = ["dev.aios.aios-ear-backup", "dev.aios.aios-ear-backup-drill", "dev.aios.aios-ear-mount", "dev.aios.aios-ear-server", "dev.aios.aios-ear-worker",
+              "dev.aios.aios-ear-mcp", "dev.aios.aios-ear-hourly", "dev.aios.aios-ear-daily",
+              "dev.aios.aios-ear-nudge", "dev.aios.aios-ear-shutdown", "dev.aios.aios-ear-weekly",
+              "dev.aios.aios-ear-drafts"]
+SIBLING_WATCHDOGS = ["dev.aios.aios-watchdog", "dev.aios.tailscale-watchdog"]   # they watch router/OpenClaw/Tailscale
+SERVE_ROUTES = {"/ear": "http://127.0.0.1:8830", "/ear-mcp": "http://127.0.0.1:8831"}
+DAILY_SLOTS = [(8, 0), (23, 50)]                      # dev.aios.aios-ear-daily (morning brief, nightly rollup)
+SAME_DAY_SLOTS = [(20, 0, None, "dev.aios.aios-ear-shutdown"),   # (hour, minute, weekday Mon=0, job): caught up only on
+                  (18, 0, 4, "dev.aios.aios-ear-weekly"),
+                  (10, 0, 5, "dev.aios.aios-ear-drafts")]        # the same day, never the next morning
+
+
+# ---------------------------------------------------------------- helpers
+def log(msg):
+    os.makedirs(LOGDIR, exist_ok=True)
+    with open(LOG, "a") as f:
+        f.write("%s %s\n" % (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), " ".join(str(msg).split())))
+
+
+def sh(args, timeout=60, stdin=None):
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=timeout, input=stdin)
+        return r.returncode, (r.stdout or "") + (r.stderr or "")
+    except Exception as e:
+        return 1, str(e)
+
+
+def tg(text):
+    env = {}
+    try:
+        for line in open(os.path.join(HOME, "ai/router/.env")):
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.strip().split("=", 1)
+                env[k.strip()] = v.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    token, chat = env.get("TELEGRAM_BOT_TOKEN", ""), env.get("TELEGRAM_ALLOWED_CHAT", "").split(",")[0].strip()
+    if not token or not chat:
+        log("ALERT (telegram not configured): " + text)
+        return False
+    for attempt in range(3):   # right after boot the network may still be coming up
+        try:
+            req = urllib.request.Request("https://api.telegram.org/bot%s/sendMessage" % token,
+                                         data=json.dumps({"chat_id": chat, "text": text[:4000]}).encode(),
+                                         headers={"Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=15).read()
+            log("telegram sent: " + text.splitlines()[0])
+            return True
+        except Exception as e:
+            log("telegram failed (%s): %s" % (attempt + 1, e))
+            time.sleep(5)
+    return False
+
+
+def http_status(url, method="GET", timeout=6):
+    try:
+        req = urllib.request.Request(url, method=method, data=b"{}" if method == "POST" else None,
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, r.read(2000)
+    except urllib.error.HTTPError as e:
+        return e.code, b""
+    except Exception:
+        return 0, b""
+
+
+def port_open(port, host="127.0.0.1"):
+    try:
+        with socket.create_connection((host, port), timeout=3):
+            return True
+    except OSError:
+        return False
+
+
+def loaded_pid(label):
+    """None = not loaded, 0 = loaded but not running, >0 = running pid."""
+    rc, out = sh(["launchctl", "list", label], timeout=10)
+    if rc != 0:
+        return None
+    for line in out.splitlines():
+        if '"PID"' in line:
+            return int(line.split("=")[1].strip(" ;"))
+    return 0
+
+
+def kick(label, kill=False):
+    args = ["launchctl", "kickstart"] + (["-k"] if kill else []) + ["gui/%d/%s" % (UID, label)]
+    rc, out = sh(args, timeout=30)
+    if rc != 0 and loaded_pid(label) is None:
+        sh(["launchctl", "bootstrap", "gui/%d" % UID, os.path.join(LA, label + ".plist")], timeout=30)
+        rc, out = sh(args, timeout=30)
+    return rc == 0, out.strip()[:200]
+
+
+def boot_time():
+    rc, out = sh(["sysctl", "-n", "kern.boottime"], timeout=5)   # "{ sec = 1790000000, usec = 0 } ..."
+    try:
+        return int(out.split("sec =")[1].split(",")[0])
+    except Exception:
+        return 0
+
+
+# ---------------------------------------------------------------- checks: (ok, detail)
+def c_vault_drive():
+    ok = os.path.ismount("/Volumes/Vault")
+    return ok, "" if ok else "the Vault drive is not mounted — nothing can be stored (check the drive/cable)"
+
+
+def c_capture_private():
+    ok = os.path.ismount("/Volumes/Capture-Private") and os.path.isdir("/Volumes/Capture-Private/db")
+    return ok, "" if ok else "encrypted Capture-Private volume not mounted"
+
+
+def f_capture_private():
+    rc, out = sh([os.path.join(SERVER_DIR, "bin/ear-mount")], timeout=400)
+    return c_capture_private()[0], out[-200:]
+
+
+def c_ear_server():
+    code, body = http_status("http://127.0.0.1:8830/v1/health")
+    if code != 200:
+        return False, "ear-server not answering on :8830 (HTTP %s)" % code
+    if b'"vault_ok":true' not in body.replace(b" ", b""):
+        return False, "ear-server up but reports vault not OK"
+    return True, ""
+
+
+def f_ear_server():
+    return kick("dev.aios.aios-ear-server", kill=True)
+
+
+def c_ear_worker():
+    pid = loaded_pid("dev.aios.aios-ear-worker")
+    if not pid:
+        return False, "transcription worker not running"
+    try:
+        age = time.time() - os.stat(BEAT).st_mtime
+    except OSError:
+        return False, "worker has never beaten"
+    return (age < WORKER_STALL), ("" if age < WORKER_STALL else "worker alive but stuck (no beat for %d min)" % (age // 60))
+
+
+def f_ear_worker():
+    return kick("dev.aios.aios-ear-worker", kill=True)    # the worker requeues orphaned jobs at startup
+
+
+def c_ear_mcp():
+    code, _ = http_status("http://127.0.0.1:8831/mcp", method="POST")
+    return code == 401, "" if code == 401 else "MCP connector not answering on :8831 (HTTP %s)" % code
+
+
+def f_ear_mcp():
+    return kick("dev.aios.aios-ear-mcp", kill=True)
+
+
+def c_ollama():
+    code, _ = http_status("http://127.0.0.1:11434/api/tags")
+    return code == 200, "" if code == 200 else "Ollama (summaries, to-dos, Ask) not answering"
+
+
+def f_ollama():
+    pid = loaded_pid("sh.brew.ollama")
+    return kick("sh.brew.ollama", kill=bool(pid))
+
+
+def c_nats():
+    ok = port_open(4222)
+    return ok, "" if ok else "NATS bus not answering on :4222"
+
+
+def f_nats():
+    # brief: never restart the bus while jobs run — only START it when it is not running at all
+    if loaded_pid("dev.aios.aios-nats"):
+        return False, "NATS process is running but not answering — not force-restarting it (needs you)"
+    return kick("dev.aios.aios-nats")
+
+
+def _serve_status():
+    rc, out = sh([TS, "serve", "status", "--json"], timeout=20)
+    try:
+        return rc == 0, json.loads(out) if rc == 0 else {}
+    except Exception:
+        return False, {}
+
+
+def c_tailscale_serve():
+    ok, st = _serve_status()
+    if not ok:
+        return False, "tailscale not reachable (the Tailscale watchdog handles the tunnel)"
+    handlers = {}
+    for hp, web in (st.get("Web") or {}).items():
+        if hp.endswith(":443"):
+            handlers.update(web.get("Handlers") or {})
+    missing = [p for p in SERVE_ROUTES if p not in handlers]
+    return not missing, "" if not missing else "tailscale serve routes missing: " + ", ".join(missing)
+
+
+def f_tailscale_serve():
+    ok, st = _serve_status()
+    if not ok:
+        return False, "tailscale not reachable"
+    outs = []
+    for path, target in SERVE_ROUTES.items():
+        rc, out = sh([TS, "serve", "--bg", "--https=443", "--set-path", path, target], timeout=30)
+        outs.append(out.strip()[:80])
+    return c_tailscale_serve()[0], " | ".join(outs)
+
+
+def c_agents_loaded():
+    missing = [l for l in EAR_AGENTS + SIBLING_WATCHDOGS if loaded_pid(l) is None]
+    return not missing, "" if not missing else "LaunchAgents not loaded: " + ", ".join(missing)
+
+
+def f_agents_loaded():
+    for l in EAR_AGENTS + SIBLING_WATCHDOGS:
+        if loaded_pid(l) is None:
+            sh(["launchctl", "bootstrap", "gui/%d" % UID, os.path.join(LA, l + ".plist")], timeout=30)
+    return c_agents_loaded()[0], ""
+
+
+def c_disk():
+    low = []
+    for mnt, min_gb in (("/", 15), ("/Volumes/Vault", 20), ("/Volumes/Capture-Private", 5)):
+        if os.path.ismount(mnt) or mnt == "/":
+            s = os.statvfs(mnt)
+            gb = s.f_bavail * s.f_frsize / 1e9
+            if gb < min_gb:
+                low.append("%s %.1f GB free" % (mnt, gb))
+    return not low, "" if not low else "low disk space: " + "; ".join(low)
+
+
+def c_docker():
+    rc, _ = sh(["/usr/local/bin/docker", "info", "--format", "{{.ServerVersion}}"], timeout=20)
+    return rc == 0, "" if rc == 0 else "Docker Desktop not running (n8n, qdrant, open-webui, site DB are down)"
+
+
+def f_docker():
+    sh(["/usr/bin/open", "-g", "-a", "Docker"], timeout=30)   # containers come back via their restart policies
+    for _ in range(18):
+        time.sleep(10)
+        if c_docker()[0]:
+            return True, "Docker started"
+    return False, "Docker still starting"
+
+
+def c_backup():
+    """Encrypted Ear backup on the Scratch disk: last good run within 36 h (it runs nightly at 04:15)."""
+    st_path = os.path.expanduser("~/ai/autostart/logs/ear-backup-status.json")
+    try:
+        with open(st_path) as f:
+            b = json.load(f).get("backup") or {}
+        age_h = (time.time() - time.mktime(time.strptime(b["at"], "%Y-%m-%d %H:%M:%S"))) / 3600
+    except Exception:
+        return False, "no Ear backup has run yet (bin/ear-backup)"
+    if not b.get("ok"):
+        return False, "last Ear backup failed: %s" % b.get("error", "?")
+    return age_h < 36, "" if age_h < 36 else "Ear backup is %.0f h old (Scratch disk connected?)" % age_h
+
+
+# name, check, fix (None = alert only), depends-on
+CHECKS = [
+    ("Ear backup", c_backup, None, []),
+    ("Vault drive", c_vault_drive, None, []),
+    ("Capture-Private (encrypted)", c_capture_private, f_capture_private, ["Vault drive"]),
+    ("LaunchAgents", c_agents_loaded, f_agents_loaded, []),
+    ("NATS bus", c_nats, f_nats, []),
+    ("Ollama", c_ollama, f_ollama, []),
+    ("Ear server", c_ear_server, f_ear_server, ["Capture-Private (encrypted)"]),
+    ("Ear worker", c_ear_worker, f_ear_worker, ["Capture-Private (encrypted)"]),
+    ("MCP connector", c_ear_mcp, f_ear_mcp, []),
+    ("Tailscale routes", c_tailscale_serve, f_tailscale_serve, []),
+    ("Docker", c_docker, f_docker, []),
+    ("Disk space", c_disk, None, []),
+]
+
+
+# ---------------------------------------------------------------- missed scheduled runs
+def missed_runs(since, now):
+    """Which scheduled jobs had a slot inside (since, now] — i.e. while the Mac was off."""
+    jobs = []
+    t0, t1 = datetime.fromtimestamp(since), datetime.fromtimestamp(now)
+    nxt = t0.replace(minute=5, second=0, microsecond=0)
+    if nxt <= t0:
+        nxt += timedelta(hours=1)
+    if nxt <= t1:                                   # an hh:05 slot passed while off
+        jobs.append("dev.aios.aios-ear-hourly")
+    d = t0.date()
+    while d <= t1.date():
+        for h, m in DAILY_SLOTS:
+            slot = datetime(d.year, d.month, d.day, h, m)
+            if t0 < slot <= t1:
+                jobs.append("dev.aios.aios-ear-daily")
+                break
+        for h, m, wd, job in SAME_DAY_SLOTS:
+            slot = datetime(d.year, d.month, d.day, h, m)
+            if t0 < slot <= t1 and slot.date() == t1.date() and (wd is None or slot.weekday() == wd):
+                jobs.append(job)
+        d += timedelta(days=1)
+    return sorted(set(jobs))
+
+
+# ---------------------------------------------------------------- main
+def load_state():
+    try:
+        return json.load(open(STATE))
+    except Exception:
+        return {}
+
+
+def save_state(s):
+    tmp = STATE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(s, f, indent=1)
+    os.replace(tmp, STATE)
+
+
+def main():
+    now = time.time()
+    st = load_state()
+    boot = boot_time()
+    checks = st.setdefault("checks", {})
+
+    # ---- reboot / downtime detection
+    if st.get("boot") != boot:
+        down_from = st.get("last_tick") or boot
+        st.update(boot=boot, boot_report_pending=True, down_from=down_from,
+                  catchup=missed_runs(down_from, now) if st.get("last_tick") else [])
+        log("boot detected (boot=%s, last tick before=%s, catch-up=%s)" % (boot, st.get("last_tick"), st["catchup"]))
+    elif st.get("last_tick") and now - st["last_tick"] > 300:     # asleep / guardian not running for a while
+        extra = missed_runs(st["last_tick"], now)
+        st["catchup"] = sorted(set(st.get("catchup", []) + extra))
+        if extra:
+            log("gap of %d s detected, catch-up=%s" % (now - st["last_tick"], extra))
+    st["last_tick"] = now
+    in_grace = now - boot < BOOT_GRACE
+
+    # ---- checks
+    results = {}
+    for name, check, fix, deps in CHECKS:
+        if any(not results.get(d, (True,))[0] for d in deps):
+            results[name] = (False, "waiting on " + ", ".join(d for d in deps if not results[d][0]))
+            continue
+        try:
+            ok, detail = check()
+        except Exception as e:
+            ok, detail = False, "check crashed: %s" % e
+        c = checks.setdefault(name, {"failing_since": None, "fixes": [], "alerted": False, "breaker": False})
+        if not ok and fix and not in_grace:
+            c["fixes"] = [t for t in c["fixes"] if now - t < BREAKER_WINDOW]
+            if len(c["fixes"]) >= BREAKER_FIXES:
+                if not c["breaker"]:
+                    c["breaker"] = True
+                    tg("🛑 AIOS Ear — %s is still down after %d automatic fixes in %d min. I've stopped retrying; "
+                       "it needs you.\n%s\nLog: ~/ai/autostart/logs/aios-ear-guardian.log"
+                       % (name, BREAKER_FIXES, BREAKER_WINDOW // 60, detail))
+                    c["alerted"] = True
+            else:
+                c["fixes"].append(now)
+                try:
+                    fixed, out = fix()
+                except Exception as e:
+                    fixed, out = False, "fix crashed: %s" % e
+                log("FIX %s: %s -> %s %s" % (name, detail, "ok" if fixed else "not yet", out))
+                time.sleep(3)
+                ok, detail2 = check()
+                detail = detail2 or detail
+        if ok:
+            if c["alerted"] and not st.get("boot_report_pending"):
+                tg("✅ AIOS Ear — %s recovered." % name)
+            c.update(failing_since=None, alerted=False, breaker=False, fixes=[])
+        else:
+            c["failing_since"] = c["failing_since"] or now
+            if not c["alerted"] and not in_grace and now - c["failing_since"] >= ALERT_AFTER \
+                    and not st.get("boot_report_pending"):
+                tg("⚠️ AIOS Ear — %s: %s\n(auto-fix %s)" % (name, detail, "in progress" if fix else "not possible — needs you"))
+                c["alerted"] = True
+        c["detail"] = detail
+        results[name] = (ok, detail)
+
+    all_ok = all(ok for ok, _ in results.values())
+    core_ok = all(results[n][0] for n in ("Capture-Private (encrypted)", "Ear server", "Ollama"))
+
+    # ---- catch up scheduled runs missed while off (only once the stack can actually do them)
+    if st.get("catchup") and core_ok and not in_grace:
+        done = []
+        for label in st["catchup"]:
+            ok, out = kick(label)
+            log("CATCH-UP %s -> %s %s" % (label, ok, out))
+            done.append(label.replace("dev.aios.aios-ear-", ""))
+        st["caught_up"] = st.get("caught_up", []) + done
+        st["catchup"] = []
+
+    # ---- one report per boot
+    if st.get("boot_report_pending") and not in_grace and (all_ok or now - boot > 12 * 60):
+        down_min = max(0, (boot - st.get("down_from", boot)) / 60)
+        lines = ["%s %s%s" % ("✅" if ok else "❌", n, "" if ok else " — " + d) for n, (ok, d) in results.items()]
+        head = ("⚡ home server Mac restarted — back at %s (was off ~%d min).\n" % (datetime.fromtimestamp(boot).strftime("%H:%M"), down_min)
+                if down_min >= 1 else "⚡ home server Mac restarted at %s.\n" % datetime.fromtimestamp(boot).strftime("%H:%M"))
+        head += ("Everything is back up (%d/%d checks green)." % (len(results), len(results)) if all_ok
+                 else "NOT everything came back — %d/%d green:" % (sum(ok for ok, _ in results.values()), len(results)))
+        cu = st.get("caught_up") or []
+        tail = ("\nCaught up missed runs: " + ", ".join(cu)) if cu else ""
+        if tg(head + "\n" + "\n".join(lines) + tail + "\nPhone/Mac uploads queued during the outage sync on their own."):
+            st["boot_report_pending"] = False
+            st["caught_up"] = []
+            for n, (ok, _) in results.items():
+                if not ok:
+                    checks[n]["alerted"] = True     # the report counts as the alert; recovery will be announced
+
+    st["summary"] = {n: {"ok": ok, "detail": d} for n, (ok, d) in results.items()}
+    st["all_ok"] = all_ok
+    save_state(st)
+    if "-v" in sys.argv:
+        print(json.dumps(st["summary"], indent=1))
+
+
+if __name__ == "__main__":
+    os.makedirs(LOGDIR, exist_ok=True)
+    lock = open(STATE + ".lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)   # never two guardians fixing things at once
+    except OSError:
+        sys.exit(0)
+    main()

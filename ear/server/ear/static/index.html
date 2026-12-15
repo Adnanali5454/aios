@@ -1,0 +1,1092 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AIOS Ear</title>
+<style>
+:root{
+  --bg:#F6F4EF;--panel:#FFFFFF;--panel2:#FBFAF7;--ink:#141821;--mut:#5E6675;--faint:#8C93A1;--line:#E6E2D9;
+  --gold:#B8912F;--goldbg:rgba(184,145,47,.10);--ok:#2F8F5B;--okbg:rgba(47,143,91,.12);--bad:#C2413B;--badbg:rgba(194,65,59,.10);
+  --warn:#B7791F;--me:#1F5FBF;--mebg:rgba(31,95,191,.08);--shadow:0 1px 2px rgba(20,24,33,.05),0 4px 16px rgba(20,24,33,.04);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0B111D;--panel:#121A2A;--panel2:#0F1624;--ink:#E8ECF3;--mut:#9AA5B8;--faint:#6B7689;--line:#1F2A3E;
+  --gold:#D8B25A;--goldbg:rgba(216,178,90,.12);--ok:#5BC98A;--okbg:rgba(91,201,138,.12);--bad:#EE6B64;--badbg:rgba(238,107,100,.12);
+  --warn:#E0A94A;--me:#7FB0FF;--mebg:rgba(127,176,255,.10);--shadow:none;}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+a{color:var(--gold);text-decoration:none}
+.app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+nav{border-right:1px solid var(--line);padding:18px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:2px;background:var(--panel2)}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 10px 18px}
+.logo{width:30px;height:30px;border-radius:9px;background:var(--gold);display:grid;place-items:center;color:#0B111D;font-weight:800}
+.brand b{font-size:16px}.brand small{display:block;color:var(--faint);font-size:11.5px;margin-top:-2px}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;color:var(--mut);cursor:pointer;border:0;background:none;text-align:left;width:100%}
+.nav:hover{background:var(--goldbg);color:var(--ink)}.nav.on{background:var(--goldbg);color:var(--ink);font-weight:600}
+.nav .n{margin-left:auto;font-size:12px;color:var(--faint)}
+.navfoot{margin-top:auto;padding:10px;font-size:12px;color:var(--faint)}
+main{padding:22px 28px 60px;max-width:1100px;width:100%}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.top h1{font-size:22px;margin:0;font-weight:700;letter-spacing:-.01em}
+.top .sub{color:var(--faint);font-size:13px}
+.search{margin-left:auto;display:flex;gap:6px}
+.search input{width:240px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12.5px;background:var(--panel);border:1px solid var(--line)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint)}.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}.dot.warn{background:var(--warn)}
+.grid{display:grid;gap:14px}.g4{grid-template-columns:repeat(4,1fr)}.g2{grid-template-columns:1.4fr 1fr}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.card>.hd{display:flex;align-items:center;gap:8px;padding:14px 16px 0}.card>.hd h3{margin:0;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);font-weight:600}
+.card>.hd .x{margin-left:auto;font-size:12.5px;color:var(--faint)}
+.card>.bd{padding:12px 16px 16px}
+.kpi .v{font-size:28px;font-weight:700;letter-spacing:-.02em;margin-top:2px}.kpi .l{color:var(--mut);font-size:12.5px}.kpi .s{color:var(--faint);font-size:12px}
+.conv{display:grid;grid-template-columns:62px 1fr;gap:12px;padding:12px 4px;border-top:1px solid var(--line);cursor:pointer}
+.conv:first-child{border-top:0}.conv:hover{background:var(--panel2)}
+.conv .t{color:var(--faint);font-variant-numeric:tabular-nums;font-size:13px;padding-top:1px}
+.conv .ti{font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.conv .su{color:var(--mut);font-size:14px;margin-top:2px}
+.chip{font-size:11.5px;padding:1px 8px;border-radius:999px;background:var(--goldbg);color:var(--gold);font-weight:600;white-space:nowrap}
+.chip.grey{background:var(--panel2);color:var(--faint);border:1px solid var(--line)}
+.chip.me{background:var(--mebg);color:var(--me)}
+.todo{display:flex;gap:10px;align-items:flex-start;padding:9px 2px;border-top:1px solid var(--line)}
+.todo:first-child{border-top:0}
+.todo input{margin-top:4px;width:17px;height:17px;accent-color:var(--gold);flex:none}
+.todo .tt{flex:1}.todo .meta{color:var(--faint);font-size:12.5px}
+.todo.done .tt>span{text-decoration:line-through;color:var(--faint)}
+.sec{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);margin:14px 0 4px;font-weight:600}
+.empty{color:var(--faint);padding:10px 0;font-size:14px}
+.md h2,.md h3{font-size:15px;margin:14px 0 4px}.md p{margin:6px 0}.md ul{margin:4px 0;padding-left:20px}.md li{margin:2px 0}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bar>i{display:block;height:100%;background:var(--gold);border-radius:4px}
+.catrow{display:grid;grid-template-columns:150px 1fr 54px;gap:10px;align-items:center;font-size:13px;margin:6px 0}
+.catrow span:last-child{text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:20}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(720px,100%);background:var(--bg);z-index:21;transform:translateX(100%);transition:transform .2s ease;overflow:auto;border-left:1px solid var(--line)}
+.drawer.on{transform:none}.scrim.on{display:block}
+.drawer .dh{position:sticky;top:0;background:var(--bg);padding:16px 20px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start;z-index:1}
+.drawer .dh h2{margin:0;font-size:18px}.drawer .db{padding:16px 20px 60px}
+.x-btn{margin-left:auto;border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:4px 10px;cursor:pointer}
+.seg{display:grid;grid-template-columns:70px 90px 1fr;gap:10px;padding:6px 0;border-top:1px dashed var(--line);font-size:14px}
+.seg .ts{color:var(--faint);font-variant-numeric:tabular-nums;font-size:12.5px}.seg .sp{font-weight:600;font-size:13px;color:var(--mut)}
+.seg.me .sp{color:var(--me)}
+.seg.flash{background:var(--goldbg);transition:background .3s}
+.chap{padding:10px 0;border-top:1px dashed var(--line)}.chap:first-child{border-top:0;padding-top:2px}
+.chap .ch-hd{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;cursor:pointer}.chap .ch-hd b{font-size:14.5px}
+.chap .ch-sum{font-size:13.5px;color:var(--mut);margin:3px 0 4px}
+.chap ul{margin:2px 0 0;padding-left:0;list-style:none;font-size:13.5px}.chap li{margin:2px 0}
+.chap .jl{color:var(--gold);cursor:pointer;font-size:12px;margin-left:4px;white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 12px;cursor:pointer}
+.btn.pri{background:var(--gold);border-color:var(--gold);color:#0B111D;font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tab{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:13px}
+.tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* ask */
+.ask{display:grid;grid-template-columns:230px 1fr;gap:14px;height:calc(100vh - 110px)}
+.threads{overflow:auto}.threads .th{padding:8px 10px;border-radius:9px;cursor:pointer;font-size:13.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.threads .th:hover,.threads .th.on{background:var(--goldbg);color:var(--ink)}
+.chat{display:flex;flex-direction:column;min-height:0}
+.msgs{flex:1;overflow:auto;padding:4px 4px 12px}
+.msg{max-width:86%;margin:10px 0;padding:10px 14px;border-radius:14px;font-size:14.5px}
+.msg.u{margin-left:auto;background:var(--ink);color:var(--bg);border-bottom-right-radius:4px}
+.msg.a{background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg .src{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
+.cite{font-size:12px;padding:1px 7px;border-radius:6px;background:var(--goldbg);color:var(--gold);cursor:pointer;font-weight:600}
+.composer{display:flex;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
+.composer textarea{flex:1;resize:none;height:48px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.sugg button{border:1px dashed var(--line);background:none;border-radius:999px;padding:6px 12px;cursor:pointer;color:var(--mut);font-size:13px}
+.dev{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:13.5px}.dev span:nth-child(odd){color:var(--mut)}
+.login{max-width:420px;margin:12vh auto;padding:28px}
+.login input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);margin:12px 0}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:s 1s linear infinite;vertical-align:-2px}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  nav{position:fixed;bottom:0;top:auto;height:auto;width:100%;flex-direction:row;z-index:10;padding:6px;border-right:0;border-top:1px solid var(--line);justify-content:flex-start;overflow-x:auto}
+  .nav{min-width:64px}
+  .brand,.navfoot,.nav .n{display:none}.nav{flex-direction:column;gap:0;font-size:11px;padding:6px 4px;align-items:center}
+  main{padding:16px 16px 90px}.g4{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}
+  .search{margin-left:0;width:100%}.search input{flex:1;width:auto}
+  .ask{grid-template-columns:1fr;height:calc(100vh - 170px)}.threads{display:none}
+  .seg{grid-template-columns:54px 1fr}.seg .sp{grid-column:2}.seg .tx{grid-column:2}
+}
+
+.rw-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.rw-tl{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:8px 10px 4px;user-select:none}
+.rw-lane{display:grid;grid-template-columns:118px 1fr;align-items:center;height:26px}
+.rw-lane .nm{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw-track{position:relative;height:18px;background:var(--panel2);border-radius:5px;cursor:crosshair}
+.rw-blk{position:absolute;top:2px;bottom:2px;border-radius:3px;opacity:.85;min-width:2px}
+.rw-cur{position:absolute;top:0;bottom:0;width:2px;background:var(--gold);pointer-events:none}
+.rw-hours{display:grid;grid-template-columns:118px 1fr;font-size:11px;color:var(--faint)}
+.rw-hours .h{position:relative;height:14px}.rw-hours .h span{position:absolute;transform:translateX(-50%)}
+.rw-moment{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:14px;margin-top:14px}
+.rw-shot{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel2);margin-bottom:10px}
+.rw-shot img{display:block;width:100%;height:auto}
+.rw-shot .cap{padding:6px 10px;font-size:12.5px;color:var(--mut)}
+.rw-said{font-size:13.5px;line-height:1.45}.rw-said .ln{padding:4px 0;border-top:1px solid var(--line)}
+@media (max-width:820px){.rw-moment{grid-template-columns:1fr}.rw-lane,.rw-hours{grid-template-columns:78px 1fr}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer"></aside>
+<script>
+"use strict";
+// ---------- auth: token from #token=… (Mac app), else localStorage, else ask ----------
+const K = "aiosear.token";
+(function(){ const m = location.hash.match(/token=([^&]+)/); if (m) { try { localStorage.setItem(K, decodeURIComponent(m[1])); } catch(e){} history.replaceState(null, "", location.pathname); window.__tok = decodeURIComponent(m[1]); } })();
+const token = () => window.__tok || (()=>{ try { return localStorage.getItem(K) || ""; } catch(e){ return ""; } })();
+const API = "../v1/app";
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, { ...opts, headers: { "Authorization": "Bearer " + token(), "Content-Type": "application/json", ...(opts.headers||{}) } });
+  if (r.status === 401) { try{localStorage.removeItem(K);}catch(e){} window.__tok = ""; renderLogin("That token was rejected."); throw new Error("auth"); }
+  if (!r.ok) { const t = await r.text(); throw new Error(t.slice(0, 200)); }
+  return r.json();
+}
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+function md(src) {           // tiny, safe markdown: escape first, then format
+  const lines = esc(src || "").split("\n"); let out = [], inList = false;
+  for (let l of lines) {
+    l = l.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\[\[([^\]]+)\]\]/g, "<i>$1</i>");
+    if (/^\s*[-*•]\s+/.test(l)) { if (!inList) { out.push("<ul>"); inList = true; } out.push("<li>" + l.replace(/^\s*[-*•]\s+(\[ \]\s*)?/, "") + "</li>"); continue; }
+    if (/^\s*\d+[.)]\s+/.test(l)) { if (!inList) { out.push("<ul>"); inList = true; } out.push("<li>" + l.replace(/^\s*\d+[.)]\s+/, "") + "</li>"); continue; }
+    if (inList) { out.push("</ul>"); inList = false; }
+    if (/^#{1,3}\s/.test(l)) out.push("<h3>" + l.replace(/^#+\s/, "") + "</h3>"); else if (l.trim()) out.push("<p>" + l + "</p>");
+  }
+  if (inList) out.push("</ul>");
+  return out.join("");
+}
+const icon = s => ({ call: "📞", meeting: "🖥", ambient: "🎙" }[s] || "🎙");
+const fmtDay = d => { const x = new Date(d + "T12:00:00"); return x.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }); };
+const ago = m => m == null ? "never" : m < 1 ? "just now" : m < 60 ? Math.round(m) + " min ago" : m < 1440 ? Math.round(m/60) + " h ago" : Math.round(m/1440) + " d ago";
+function toast(msg){ const t=document.createElement("div"); t.textContent=msg; Object.assign(t.style,{position:"fixed",bottom:"80px",left:"50%",transform:"translateX(-50%)",background:"var(--ink)",color:"var(--bg)",padding:"8px 14px",borderRadius:"10px",zIndex:50,fontSize:"13px"}); document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
+
+// ---------- shell ----------
+const VIEWS = [["today","Today","◉"],["teach","Teach","🎓"],["threads","Threads","🧵"],["rewind","Rewind","⏪"],["ask","Ask","✦"],["insights","Reviews","📊"],["people","People","👥"],["todos","To-dos","☑"],["memory","Memory","🧠"],["meetings","Meetings & calls","🗂"],["map","Brain map","🕸"],["history","History","🗓"],["connect","Connect AI","🔌"],["status","Status","⚙"]];
+let view = (location.hash.replace("#","").split("/")[0] || "today"), OV = null;   // #todos/triage opens a tab directly
+function shell() {
+  $("#root").innerHTML = `<div class="app"><nav>
+    <div class="brand"><div class="logo">E</div><div><b>AIOS Ear</b><small>private memory</small></div></div>
+    ${VIEWS.map(([k,l,i]) => `<button class="nav ${k===view?"on":""}" data-v="${k}"><span>${i}</span><span>${l}</span><span class="n" id="n-${k}"></span></button>`).join("")}
+    <div class="navfoot" id="navfoot">—</div></nav><main id="main"></main></div>`;
+  document.querySelectorAll(".nav").forEach(b => b.onclick = () => go(b.dataset.v));
+}
+function go(v) { view = v; try{history.replaceState(null,"","#"+v);}catch(e){} document.querySelectorAll(".nav").forEach(b => b.classList.toggle("on", b.dataset.v === v)); render(); }
+function pageTop(title, sub) {
+  return `<div class="top"><div><h1>${esc(title)}</h1><div class="sub">${sub||""}</div></div>
+    <form class="search" onsubmit="event.preventDefault();doSearch(this.q.value)"><input name="q" placeholder="Search everything…" autocomplete="off"></form></div>`;
+}
+let renderSeq = 0;
+async function render() {
+  const m = $("#main"); if (!m) return;
+  const mySeq = ++renderSeq; window.__renderSeq = () => renderSeq === mySeq;   // a newer navigation always wins
+  try {
+    if (view === "today") await vDay("today");
+    else if (view === "ask") await vAsk();
+    else if (view === "rewind") await vRewind();
+    else if (view === "todos") await vTodos();
+    else if (view === "meetings") await vMeetings();
+    else if (view === "history") await vHistory();
+    else if (view === "status") await vStatus();
+    else if (view === "insights") await vInsights();
+    else if (view === "people") await vPeople();
+    else if (view.startsWith("person:")) await vPerson(decodeURIComponent(view.slice(7)));
+    else if (view === "goals") await vGoals();
+    else if (view === "memory") await vMemory();
+    else if (view === "map") await vMap();
+    else if (view === "teach") await vTeach();
+    else if (view === "connect") await vConnect();
+    else if (view === "threads") await vThreads();
+    else if (view.startsWith("thread:")) await vThread(+view.slice(7));
+  } catch (e) { if (e.message !== "auth") m.innerHTML = pageTop("Something went wrong") + `<div class="card"><div class="bd">${esc(e.message)}</div></div>`; }
+}
+
+// ---------- overview polling (status pill + counters) ----------
+async function refreshOverview() {
+  try { OV = await api("/overview"); } catch(e) { return; }
+  const phone = (OV.devices||[]).find(d => d.kind === "phone");
+  const allOk = OV.vault_ok && OV.worker_alive && (!phone || phone.healthy) && !(OV.alerts||[]).length;
+  $("#navfoot").innerHTML = `<span class="pill"><span class="dot ${allOk?"ok":"bad"}"></span>${allOk?"All systems normal":"Needs attention"}</span>`;
+  const n = $("#n-todos"); if (n) n.textContent = OV.open_todos || "";
+  const s = $("#n-status"); if (s) s.textContent = (OV.alerts||[]).length ? "⚠" : "";
+  const ni = $("#n-insights"); if (ni) ni.textContent = OV.unread_insights || "";
+  const nm = $("#n-memory"); if (nm) nm.textContent = OV.pending_facts || "";
+  const nt = $("#n-teach"); if (nt) nt.textContent = OV.teach || "";
+}
+
+// ---------- Today / day view ----------
+async function vDay(day) {
+  const d = await api("/day/" + day);
+  const isToday = day === "today" || d.day === (OV && OV.today);
+  const phone = OV && (OV.devices||[]).find(x => x.kind === "phone");
+  const openK = d.commitments.filter(k => !k.done);
+  const cats = Object.entries(d.time_by_category).sort((a,b)=>b[1]-a[1]); const mx = Math.max(1, ...cats.map(c=>c[1]));
+  $("#main").innerHTML = pageTop(isToday ? "Today" : fmtDay(d.day), isToday ? fmtDay(d.day) + " · refreshed live" : `<a href="#" onclick="go('history');return false">← History</a>`) + `
+  <div class="grid g4">
+    <div class="card kpi"><div class="bd"><div class="l">In conversation</div><div class="v">${Math.round(d.minutes)}<small style="font-size:14px;color:var(--faint)"> min</small></div><div class="s">captured speech only</div></div></div>
+    <div class="card kpi"><div class="bd"><div class="l">Conversations</div><div class="v">${d.conversations.length}</div><div class="s">${d.conversations.filter(c=>c.source==="call").length} calls · ${d.conversations.filter(c=>c.source==="meeting").length} online meetings</div></div></div>
+    <div class="card kpi"><div class="bd"><div class="l">Commitments</div><div class="v">${openK.length}</div><div class="s">open from this day</div></div></div>
+    <div class="card kpi"><div class="bd"><div class="l">Phone</div><div class="v" style="font-size:20px;margin-top:8px"><span class="dot ${phone&&phone.healthy?"ok":"bad"}" style="display:inline-block"></span> ${esc(phone ? (phone.state||"—") : "not paired")}</div><div class="s">${phone ? "heartbeat " + ago(phone.age_min) + (phone.battery!=null?` · ${phone.battery}%`:"") : ""}</div></div></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><div class="hd"><h3>Conversations</h3><span class="x">${d.conversations.length ? "tap for transcript" : ""}</span></div><div class="bd" id="convs">
+      ${(() => { const real = d.conversations.filter(c => c.source !== "ambient" || c.words >= 60 || c.pending === false && c.category !== "fragment" && c.words >= 25);
+        const frag = d.conversations.length - real.length;
+        return (real.length ? real.slice().reverse().map(convRow).join("") : `<div class="empty">Nothing substantial captured${isToday?" yet today":""}.</div>`) +
+          (frag ? `<div class="meta" style="margin-top:8px;cursor:pointer" onclick="this.outerHTML=${JSON.stringify(d.conversations.filter(c => !real.includes(c)).slice().reverse().map(convRow).join("")).replace(/"/g, "&quot;")}">+ ${frag} short fragment${frag > 1 ? "s" : ""} (background, a few words) — show</div>` : ""); })()}</div></div>
+    <div class="grid" style="align-content:start">
+      <div class="card"><div class="hd"><h3>Commitments</h3><span class="x"><a href="#" onclick="go('todos');return false">all to-dos →</a></span></div><div class="bd">${todoBlock(d.commitments)}</div></div>
+      ${d.debrief ? `<div class="card"><div class="hd"><h3>Debrief</h3></div><div class="bd md">${md(d.debrief)}</div></div>` : ""}
+      ${isToday && OV && OV.teach ? `<div class="card" style="cursor:pointer;border-color:var(--gold)" onclick="go('teach')"><div class="bd">🎓 <b>${OV.teach} quick question${OV.teach > 1 ? "s" : ""}</b> <span class="meta">— voices, who's who, what's done. Each answer makes your notes sharper.</span></div></div>` : ""}
+      ${(d.threads_moved || []).length ? `<div class="card"><div class="hd"><h3>🧵 Moved ${isToday ? "today" : "this day"}</h3><span class="x"><a href="#" onclick="go('threads');return false">all threads →</a></span></div><div class="bd">${d.threads_moved.map(t => `<div class="todo" style="cursor:pointer" onclick="go('thread:${t.id}')"><div class="tt"><b>${esc(t.title)}</b> <span class="chip grey">${esc(t.status)}</span><div class="meta">${t.events.slice(0, 3).map(esc).join("<br>")}</div></div></div>`).join("")}</div></div>` : ""}
+      <div class="card" id="likely" style="display:none"></div>
+      <div class="card" id="upcoming" style="display:none"></div>
+      <div class="card" id="timeline" style="display:none"></div>
+      ${cats.length ? `<div class="card"><div class="hd"><h3>Where the time went</h3></div><div class="bd">${cats.map(([c,m]) => `<div class="catrow"><span>${esc(c)}</span><div class="bar"><i style="width:${(100*m/mx).toFixed(0)}%"></i></div><span>${m.toFixed(1)}m</span></div>`).join("")}</div></div>` : ""}
+    </div>
+  </div>`;
+  bindTodos();
+  loadTimeline(isToday ? "today" : d.day); if (isToday) { loadUpcoming(); loadLikely(); }
+}
+async function loadLikely() {
+  const k = await api("/likely/today").catch(() => null); const el = $("#likely"); if (!k || !el) return;
+  const loops = (o) => [...(o.you_owe || []).slice(0, 2).map(t => `<div class="meta">→ you owe: ${esc(t)}</div>`), ...(o.they_owe || []).slice(0, 2).map(t => `<div class="meta">← owed to you: ${esc(t)}</div>`)].join("");
+  const rows = [
+    ...k.meetings.map(m => `<div class="todo"><span class="meta" style="min-width:44px">${esc(m.time)}</span><div class="tt">🗂 ${esc(m.app)} · usually ${m.typical_min} min${m.with.length ? " · " + m.with.map(esc).join(", ") : ""}<div class="meta">${esc(m.why)}</div></div></div>`),
+    ...k.people.map(p => `<div class="todo"><span class="meta" style="min-width:44px">${esc(p.usually || "")}</span><div class="tt"><a href="#" onclick="openPerson('${esc(p.name).replace(/'/g, "")}');return false"><b>${esc(p.name)}</b></a> <span class="meta">· ${esc(p.why)}</span>${loops(p)}</div></div>`),
+    ...(k.due.yours || []).map(t => `<div class="todo"><span class="meta" style="min-width:44px">due</span><div class="tt">⏳ ${esc(t.task)}${t.counterparty ? ` <span class="meta">→ ${esc(t.counterparty)}</span>` : ""}<div class="meta">“${esc(t.deadline || "")}” → ${esc(fmtDay(t.due_date))}</div></div></div>`),
+    ...(k.habits || []).map(h => `<div class="todo"><span class="meta" style="min-width:44px">👀</span><div class="tt">${esc(h)}</div></div>`)];
+  if (!rows.length) return;
+  el.style.display = ""; el.innerHTML = `<div class="hd"><h3>🔮 Likely today</h3><span class="x">learned from the last 4 weeks · checked every night</span></div><div class="bd">${rows.join("")}</div>`;
+}
+async function loadTimeline(day) {
+  const a = await api("/activity/" + day).catch(()=>null); const el = $("#timeline"); if (!a || !el || !a.total_min) return;
+  const cats = Object.entries(a.by_category), mx = Math.max(1, ...cats.map(c=>c[1]));
+  el.style.display = ""; el.innerHTML = `<div class="hd"><h3>Work on the Mac</h3><span class="x">${Math.round(a.total_min/60*10)/10} h tracked · app & window titles only</span></div><div class="bd">
+    ${cats.slice(0,8).map(([c,m]) => `<div class="catrow"><span>${esc(c)}</span><div class="bar"><i style="width:${(100*m/mx).toFixed(0)}%;background:var(--me)"></i></div><span>${m>=60?(m/60).toFixed(1)+"h":Math.round(m)+"m"}</span></div>`).join("")}
+    <div class="sec">Blocks</div>${a.blocks.slice(-12).reverse().map(b => `<div class="todo"><span class="meta" style="width:92px">${b.start}–${b.end}</span><div class="tt">${esc(b.category||"…")} <span class="meta">${esc(b.apps.slice(0,3).join(", "))} · ${Math.round(b.minutes)} min</span></div></div>`).join("")}</div>`;
+}
+async function loadUpcoming() {
+  const ev = await api("/calendar?days=2").catch(()=>[]); const el = $("#upcoming"); if (!ev.length || !el) return;
+  el.style.display = ""; el.innerHTML = `<div class="hd"><h3>Coming up</h3><span class="x">a brief arrives 15 min before</span></div><div class="bd">${ev.slice(0,6).map(e => `<div class="todo"><span class="meta" style="width:110px">${esc(e.when)}</span><div class="tt">${esc(e.title||"(no title)")}<div class="meta">${esc((e.attendees||[]).slice(0,4).join(", "))}</div></div></div>`).join("")}</div>`;
+}
+function openPerson(name) { closeDrawer(); go("person:" + encodeURIComponent(name)); }
+function convRow(c) {
+  const title = c.title || (c.source === "call" ? "Call with " + (c.counterparty||"unknown") : c.source === "meeting" ? "Online meeting (" + (c.counterparty||"") + ")" : "Conversation");
+  const me = (c.speakers||[]).includes("Me");
+  return `<div class="conv" onclick="openConv('${esc(c.id)}')"><div class="t">${esc(c.start)}<br><span style="font-size:12px">${icon(c.source)} ${c.minutes<1? Math.round(c.minutes*60)+"s" : Math.round(c.minutes)+"m"}</span></div>
+    <div><div class="ti">${esc(title)} ${c.category && c.category!=="fragment" ? `<span class="chip">${esc(c.category)}</span>` : ""}${me?`<span class="chip me">you</span>`:""}${c.pending?`<span class="chip grey">summary pending</span>`:""}</div>
+    <div class="su">${esc(c.summary || (c.pending ? "Short fragments — summarised at the next hourly digest." : ""))}</div></div></div>`;
+}
+function todoBlock(list) {
+  if (!list.length) return `<div class="empty">No commitments.</div>`;
+  const mine = list.filter(k => k.direction === "by_me"), theirs = list.filter(k => k.direction !== "by_me");
+  const row = k => `<label class="todo ${k.done?"done":""}"><input type="checkbox" data-k="${k.id}" ${k.done?"checked":""}><div class="tt"><span>${esc(k.task)}</span>${k.mentions > 1 ? ` <span class="chip grey" title="said in ${k.mentions} conversations">×${k.mentions}</span>` : ""}${k.done && k.done_by === "auto" && k.done_evidence ? `<div class="meta">✓ noticed done: “${esc((k.done_evidence.text || "").slice(0, 120))}” (${esc(k.done_evidence.where || "")})</div>` : ""}
+      <div class="meta">${k.counterparty?(k.direction==="by_me"?"→ ":"← ")+`<a href="#" onclick="event.preventDefault();event.stopPropagation();openPerson('${esc(k.counterparty).replace(/'/g,"")}')">${esc(k.counterparty)}</a> · `:""}${k.deadline?"<b>“"+esc(k.deadline)+"”"+(k.due_date?" → "+esc(fmtDay(k.due_date)):"")+"</b> · ":""}${!k.done&&k.due_date&&k.due_date<(OV&&OV.today||"")?'<span class="chip" style="background:var(--badbg);color:var(--bad)">overdue</span> · ':""}${esc(fmtDay(k.day))}${k.confidence&&k.confidence!=="high"?" · "+esc(k.confidence):""}${k.said_by?` · <span title="${esc(k.source_quote||"")}">🗣 ${esc(k.said_by)}${k.said_to&&k.said_to!=="unknown"?" → "+esc(k.said_to):""}</span>`:""}</div></div>
+      ${k.done?"":`<span class="rej" style="display:flex;gap:4px;flex:none">${k.counterparty ? `<button class="btn" style="padding:2px 8px;font-size:12px" data-draft="${k.id}" title="${k.direction === "by_me" ? "Draft the message that sends it / gives an ETA" : "Draft a friendly nudge asking for an update"}">✉</button>` : ""}<button class="btn" style="padding:2px 8px;font-size:12px" data-rej="${k.id}" data-v="not_mine" title="Someone else's task — the extractor learns from this">Not mine</button><button class="btn" style="padding:2px 8px;font-size:12px" data-rej="${k.id}" data-v="not_a_task" title="Not a real to-do">✕</button></span>`}</label>`;
+  return (mine.length ? `<div class="sec">I owe</div>${mine.map(row).join("")}` : "") + (theirs.length ? `<div class="sec">Owed to me</div>${theirs.map(row).join("")}` : "");
+}
+function bindTodos() {
+  document.querySelectorAll("button[data-draft]").forEach(b => b.onclick = async (e) => {
+    e.preventDefault(); e.stopPropagation();
+    b.disabled = true; b.innerHTML = `<span class="spin"></span>`;
+    try { const r = await api("/todos/" + b.dataset.draft + "/draft", { method: "POST" });
+      const box = document.createElement("div"); box.className = "meta";
+      box.style.cssText = "margin:4px 0 8px 30px;padding:8px;border:1px dashed var(--line);border-radius:8px;white-space:pre-wrap;color:var(--ink)";
+      box.textContent = r.draft; b.closest(".todo").after(box);
+      try { await navigator.clipboard.writeText(r.draft); toast("Draft copied — paste it into the chat"); } catch (err) { toast("Draft ready below"); }
+    } catch (err) { toast("Couldn't draft: " + err.message); }
+    b.disabled = false; b.textContent = "✉";
+  });
+  document.querySelectorAll("button[data-rej]").forEach(b => b.onclick = async (e) => {
+    e.preventDefault(); e.stopPropagation();
+    await api("/todos/" + b.dataset.rej + "/reject", { method: "POST", body: JSON.stringify({ verdict: b.dataset.v }) });
+    b.closest(".todo").remove(); refreshOverview();
+  });
+  document.querySelectorAll("input[data-k]").forEach(cb => cb.onchange = async () => {
+    await api("/todos/" + cb.dataset.k, { method: "POST", body: JSON.stringify({ done: cb.checked }) });
+    cb.closest(".todo").classList.toggle("done", cb.checked); refreshOverview();
+  });
+}
+
+// ---------- conversation drawer ----------
+function clk(ts) { return new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+function jumpToLine(ref) {
+  const [chunk, i] = ref.split("|"); const el = document.getElementById(`seg-${chunk}-${i}`);
+  if (!el) return; el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1800);
+}
+function chaptersCard(c) {
+  const chs = c.chapters || [];
+  if (!chs.length) return c.chapters_possible ? `<div style="margin-top:10px"><button class="btn" id="chapbtn" title="Splits a long conversation into topics with decisions, numbers and open questions — each linked to the line it came from">📑 Build chapters</button> <span class="meta">long conversations get chapters automatically when the Studio is idle</span></div>` : "";
+  const cite = (ch, it) => it.lines.map(n => { const r = (ch.refs || {})[n]; return r ? `<span class="jl" data-jump="${esc(r[0] + "|" + r[1])}" title="Jump to what was said">↗ ${esc(clk(r[2]))}</span>` : ""; }).join("");
+  const items = (ch, k, ico) => (ch[k] || []).map(it => `<li>${ico} ${esc(it.text)}${cite(ch, it)}</li>`).join("");
+  return `<div class="card" style="margin-top:14px"><div class="hd"><h3>📑 Chapters</h3><span class="x">${chs.length} topics · click a title or ↗ to jump to the line</span></div><div class="bd">${chs.map(ch => `
+    <div class="chap"><div class="ch-hd" data-jump="${esc((ch.from_ref || []).join("|"))}"><span class="meta" style="font-variant-numeric:tabular-nums">${esc(clk(ch.t0))}–${esc(clk(ch.t1))}</span><b>${esc(ch.title)}</b><span class="meta">${(ch.who || []).map(w => `${esc(w.name)} ${Math.round(w.share * 100)}%`).join(" · ")}</span></div>
+      ${ch.summary ? `<div class="ch-sum">${esc(ch.summary)}</div>` : ""}
+      <ul>${items(ch, "decisions", "✅")}${items(ch, "numbers", "🔢")}${items(ch, "questions", "❓")}</ul></div>`).join("")}</div></div>`;
+}
+async function openConv(id) {
+  const dr = $("#drawer"); dr.innerHTML = `<div class="db"><span class="spin"></span></div>`; dr.classList.add("on"); $("#scrim").classList.add("on");
+  const c = await api("/conversation/" + encodeURIComponent(id));
+  const title = c.title || (c.source === "call" ? "Call with " + (c.counterparty||"") : "Conversation");
+  dr.innerHTML = `<div class="dh"><div><h2>${icon(c.source)} ${esc(title)}</h2><div class="sub" style="color:var(--faint);font-size:13px">${esc(fmtDay(c.day))} · ${esc(c.start)}–${esc(c.end)} · ${c.minutes.toFixed(1)} min · ${esc((c.speakers||[]).join(", ")||"—")}</div></div>
+    <button class="x-btn" onclick="closeDrawer()">Close</button></div>
+    <div class="db">
+      ${c.summary ? `<p style="font-size:15px">${esc(c.summary)}</p>` : `<p class="empty">No summary yet.</p>`}
+      <button class="btn" id="resum">${c.summary ? "Re-summarise" : "Summarise now"}</button>
+      ${c.recap ? `<div class="card" style="margin-top:14px"><div class="hd"><h3>📋 Recap to forward</h3><span class="x"><button class="btn" style="padding:2px 10px" id="copyrecap">Copy</button></span></div><div class="bd" style="white-space:pre-wrap;font-size:14px" id="recaptext">${esc(c.recap)}</div></div>` : (["meeting", "call"].includes(c.source) && c.words >= 300 ? `<div style="margin-top:10px"><button class="btn" id="mkrecap">📋 Make a recap to forward</button></div>` : "")}
+      ${chaptersCard(c)}
+      ${c.minutes_md ? `<div class="card" style="margin-top:14px"><div class="hd"><h3>Meeting minutes</h3></div><div class="bd md">${md(c.minutes_md.replace(/^# .*\n/, ""))}</div></div>` : ""}
+      ${c.commitments.length ? `<div class="card" style="margin-top:14px"><div class="hd"><h3>Commitments</h3></div><div class="bd">${todoBlock(c.commitments)}</div></div>` : ""}
+      ${(()=>{ const hs = c.speaker_hints || []; const line = h => c.transcript.find(t => t.chunk === h.chunk_id && t.i === h.seg_idx);
+        const multi = new Set(c.transcript.map(t => t.speaker)).size > 2 || c.source === "meeting";
+        if (!hs.length) return multi ? `<div style="margin-top:12px"><button class="btn" id="hintbtn" title="Reads cues like 'Start karein? Alex?' to suggest who said what">✨ Suggest who's speaking</button></div>` : "";
+        return `<div class="card" style="margin-top:14px"><div class="hd"><h3>✨ Suggested speakers</h3><span class="x">from cues like “Start karein? Alex?” · nothing changes until you accept</span></div><div class="bd">${hs.map(h => { const l = line(h); return `<div class="todo" data-hint="${h.id}"><div class="tt"><span class="meta">${esc(l ? l.t : "")}</span> “${esc((l ? l.text : "").slice(0,90))}…”<div class="meta"><s>${esc(h.current)}</s> → <b>${esc(h.name)}</b> · ${esc(h.reason||"")}${h.confidence==="medium"?" · medium":""}</div></div><button class="btn" style="padding:3px 10px" data-acc="1">Accept</button><button class="btn" style="padding:3px 8px" data-acc="0">✕</button></div>`; }).join("")}
+          ${hs.length > 1 ? `<div style="margin-top:8px"><button class="btn" id="hintall">Accept all ${hs.length}</button></div>` : ""}</div></div>`; })()}
+      ${(()=>{ const vs = []; const seen = new Set(); c.transcript.forEach(s => { const k = s.chunk + "|" + s.speaker; if (!seen.has(k)) { seen.add(k); vs.push({...s, n: 0}); } vs.find(v => v.chunk + "|" + v.speaker === k).n++; });
+        const multi = new Set(vs.map(v => v.speaker).filter((sp, i, a) => a.indexOf(sp) !== i));
+        const unnamed = v => /^(Speaker( [A-Z0-9]+)?|Room speaker( [A-Z0-9]+)?|Other|Unknown voice)$/.test(v.speaker);
+        return vs.length ? `<div class="card" style="margin-top:14px"><div class="hd"><h3>Speakers</h3><span class="x">rename any voice: it's learned and fixed everywhere it matches</span></div><div class="bd">${vs.map((v, i) => `<div class="todo" id="spk-${i}" data-key="${esc(v.chunk + "|" + v.speaker)}"><div class="tt"><b style="${v.speaker==="Me"?"color:var(--gold)":""}">${esc(v.speaker)}</b>${unnamed(v)?' <span class="chip">name me</span>':""}${multi.has(v.speaker)?` <span class="meta">(from ${esc(v.t)})</span>`:""} <span class="meta">· ${v.n} line${v.n>1?"s":""} · “${esc(v.text.slice(0,70))}…”</span></div><input class="nm" data-chunk="${esc(v.chunk)}" data-label="${esc(v.speaker)}" placeholder="${unnamed(v)?"Name…":"Rename…"}" list="plist" style="width:140px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><button class="btn" style="padding:4px 10px" data-save>Save</button></div>`).join("")}<datalist id="plist"><option value="Me"><option value="Unknown voice"></datalist><div class="meta" style="margin-top:6px">Rename a voice here. If one voice is really two people (common on Teams/Meet), click the name on a transcript line and choose <b>This line</b>. Use “Unknown voice” for lines wrongly marked as you.</div></div></div>` : ""; })()}
+      <div class="sec" style="margin-top:18px">Transcript</div>
+      ${c.transcript.length ? c.transcript.map(s => `<div class="seg ${s.speaker==="Me"?"me":""}" id="seg-${esc(s.chunk)}-${s.i}"><span class="ts">${esc(s.t)}</span><span class="sp" style="cursor:pointer;${s.edited?"text-decoration:underline dotted":""}" title="Click to fix who said this" data-spk="${esc(s.chunk + "|" + s.speaker)}" data-chunk="${esc(s.chunk)}" data-i="${s.i}" data-label="${esc(s.speaker)}">${esc(s.speaker)} ✎</span><span class="tx">${esc(s.text)}</span></div>`).join("") : `<div class="empty">Transcript not available.</div>`}
+    </div>`;
+  bindTodos();
+  document.querySelectorAll("#drawer [data-jump]").forEach(el => el.onclick = () => jumpToLine(el.dataset.jump));
+  if ($("#copyrecap")) $("#copyrecap").onclick = async () => { try { await navigator.clipboard.writeText(c.recap); toast("Recap copied — paste it into the team chat"); } catch (e) { toast("Select the text and copy it"); } };
+  if ($("#mkrecap")) $("#mkrecap").onclick = async (e) => { e.target.disabled = true; e.target.innerHTML = `<span class="spin"></span> writing…`;
+    try { await api("/conversation/" + encodeURIComponent(id) + "/recap", { method: "POST" }); openConv(id); } catch (err) { toast(err.message); e.target.disabled = false; e.target.textContent = "📋 Make a recap to forward"; } };
+  if ($("#chapbtn")) $("#chapbtn").onclick = async (e) => {
+    e.target.disabled = true; e.target.innerHTML = `<span class="spin"></span> reading the whole conversation… (a minute or two)`;
+    try { await api("/conversation/" + encodeURIComponent(id) + "/chapters", { method: "POST" }); openConv(id); }
+    catch (err) { toast("Couldn't build chapters: " + err.message); e.target.disabled = false; e.target.textContent = "Build chapters"; }
+  };
+  api("/people").then(ps => { const dl = $("#plist"); if (dl) dl.innerHTML = `<option value="Me"><option value="Unknown voice">` + ps.map(p => `<option value="${esc(p.name)}">`).join(""); }).catch(()=>{});
+  document.querySelectorAll("[data-spk]").forEach(el => el.onclick = () => {
+    document.querySelectorAll(".line-ed").forEach(x => x.remove());
+    const seg = el.closest(".seg");
+    const ed = document.createElement("div"); ed.className = "line-ed";
+    ed.style.cssText = "display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 10px 64px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel)";
+    ed.innerHTML = `<span class="meta">Who said this?</span><input list="plist" placeholder="Name…" style="width:140px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)">
+      <button class="btn" style="padding:3px 10px" data-mode="line" title="Only this line (when two people were merged into one voice)">This line</button>
+      <button class="btn" style="padding:3px 10px" data-mode="voice" title="Every line of '${esc(el.dataset.label)}' in this recording — and the voice is learned">Whole voice</button>
+      <button class="btn" style="padding:3px 8px" data-mode="x">✕</button>`;
+    seg.after(ed);
+    const inp = ed.querySelector("input"); inp.focus();
+    const go = async mode => {
+      if (mode === "x") { ed.remove(); return; }
+      const name = inp.value.trim(); if (!name) { inp.focus(); return; }
+      ed.querySelectorAll("button").forEach(b => b.disabled = true);
+      try {
+        if (mode === "line") {
+          const r = await api("/speaker/line", { method: "POST", body: JSON.stringify({ chunk: el.dataset.chunk, i: +el.dataset.i, name }) });
+          el.dataset.label = r.speaker; el.innerHTML = esc(r.speaker) + " ✎"; el.style.textDecoration = "underline dotted";
+          seg.classList.toggle("me", r.speaker === "Me"); ed.remove();
+          toast(`Line → ${r.speaker}${r.voice_learned ? " · voice sample learned" : ""}${r.samples_rebuilt ? " · " + esc(r.was) + "'s voice cleaned up" : ""}. Summary and to-dos refresh shortly.`);
+        } else {
+          const r = await api("/speaker", { method: "POST", body: JSON.stringify({ chunk: el.dataset.chunk, label: el.dataset.label, name }) });
+          toast(`${el.dataset.label} → ${name}: ${r.relabelled_chunks.length} recording(s) updated. Summary and to-dos refresh shortly.`); openConv(id);
+        }
+      } catch (e) { toast("Couldn't save: " + e.message); ed.querySelectorAll("button").forEach(b => b.disabled = false); }
+    };
+    ed.querySelectorAll("button").forEach(b => b.onclick = () => go(b.dataset.mode));
+    inp.onkeydown = e => { if (e.key === "Enter") go("line"); if (e.key === "Escape") ed.remove(); };
+  });
+  document.querySelectorAll("#drawer input.nm").forEach(inp => inp.onkeydown = e => { if (e.key === "Enter") inp.nextElementSibling.click(); });
+  document.querySelectorAll("[data-save]").forEach(b => b.onclick = async () => {
+    const inp = b.previousElementSibling; const name = inp.value.trim(); if (!name) return;
+    b.disabled = true; b.innerHTML = `<span class="spin"></span>`;
+    try { const r = await api("/speaker", { method: "POST", body: JSON.stringify({ chunk: inp.dataset.chunk, label: inp.dataset.label, name }) });
+      toast(`${inp.dataset.label} → ${name}: ${r.voice_learned ? "voice learned, " : ""}${r.relabelled_chunks.length} recording(s) updated${r.moved_from ? " (wrong name corrected)" : ""}. Summary and to-dos refresh in about a minute.`); openConv(id); }
+    catch (e) { toast("Couldn't save: " + e.message); b.disabled = false; b.textContent = "Save"; }
+  });
+  const decideHint = async (row, accept) => {
+    row.querySelectorAll("button").forEach(b => b.disabled = true);
+    await api("/speaker-hints/" + row.dataset.hint, { method: "POST", body: JSON.stringify({ accept }) });
+    row.remove();
+  };
+  document.querySelectorAll("[data-hint] [data-acc]").forEach(b => b.onclick = async () => {
+    try { await decideHint(b.closest("[data-hint]"), b.dataset.acc === "1"); if (b.dataset.acc === "1") toast("Speaker fixed · voice sample learned when audio is available"); }
+    catch (e) { toast("Couldn't save: " + e.message); }
+  });
+  if ($("#hintall")) $("#hintall").onclick = async (e) => {
+    e.target.disabled = true; e.target.innerHTML = `<span class="spin"></span> applying…`;
+    for (const row of [...document.querySelectorAll("[data-hint]")]) { try { await decideHint(row, true); } catch (err) {} }
+    toast("All suggestions applied. Summary and to-dos refresh shortly."); openConv(id);
+  };
+  if ($("#hintbtn")) $("#hintbtn").onclick = async (e) => {
+    e.target.disabled = true; e.target.innerHTML = `<span class="spin"></span> reading the conversation…`;
+    const r = await api("/conversation/" + encodeURIComponent(id) + "/speaker-hints", { method: "POST" });
+    if (!r.suggestions.length) toast("No clear naming cues found in this conversation.");
+    openConv(id);
+  };
+  $("#resum").onclick = async (e) => { e.target.disabled = true; e.target.innerHTML = `<span class="spin"></span> summarising…`; await api("/conversation/" + encodeURIComponent(id) + "/summarize", { method: "POST" }); openConv(id); render(); };
+}
+function closeDrawer() { $("#drawer").classList.remove("on"); $("#scrim").classList.remove("on"); }
+$("#scrim").onclick = closeDrawer; document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+
+// ---------- To-dos ----------
+let todoShow = (location.hash.match(/^#todos\/(open|triage|done|duties|someday|all)$/) || [])[1] || "open";
+async function vTodos() {
+  const list = await api("/todos?show=" + todoShow);
+  $("#main").innerHTML = pageTop("To-dos", "Everything you committed to — and what others owe you. Deadlines only when they were said out loud.") +
+    `<div class="tabs">${["open","triage","done","duties","someday","all"].map(t => `<button class="tab ${t===todoShow?"on":""}" onclick="todoShow='${t}';vTodos()">${t[0].toUpperCase()+t.slice(1)}</button>`).join("")}</div>
+     <div class="card"><div class="bd">${todoBlock(list)}</div></div>`;
+  bindTodos();
+}
+
+// ---------- Meetings ----------
+async function vMeetings() {
+  const list = await api("/meetings");
+  $("#main").innerHTML = pageTop("Meetings & calls", "Phone calls, laptop meetings, and longer in-person conversations") +
+    `<div class="card"><div class="bd">${list.length ? list.map(c => `<div class="sec" style="margin-top:6px">${esc(fmtDay(c.day))}</div>` + convRow(c)).join("") : `<div class="empty">No meetings or calls yet.</div>`}</div></div>`;
+}
+
+// ---------- History ----------
+async function vHistory() {
+  const days = await api("/days");
+  const mx = Math.max(1, ...days.map(d => d.minutes || 0));
+  $("#main").innerHTML = pageTop("History", "Every captured day") + `<div class="card"><div class="bd">${days.length ? days.map(d => `
+    <div class="conv" onclick="vDay('${d.day}')"><div class="t">${esc(fmtDay(d.day).split(",")[0])}<br><span style="font-size:12px">${esc(d.day.slice(5))}</span></div>
+    <div><div class="ti">${Math.round(d.minutes||0)} min · ${d.n} conversations ${d.calls?`<span class="chip grey">${d.calls} calls</span>`:""}${d.meetings?`<span class="chip grey">${d.meetings} meetings</span>`:""}${d.todos?`<span class="chip">${d.todos} commitments</span>`:""}</div>
+    <div class="bar" style="margin-top:8px"><i style="width:${(100*(d.minutes||0)/mx).toFixed(0)}%"></i></div></div></div>`).join("") : `<div class="empty">No history yet.</div>`}</div></div>`;
+}
+
+// ---------- Status ----------
+async function vStatus() {
+  await refreshOverview(); const o = OV;
+  const dev = d => `<div class="card"><div class="hd"><h3>${d.kind==="phone"?"📱":"💻"} ${esc(d.label||d.id)}</h3><span class="x"><span class="pill"><span class="dot ${d.healthy?"ok":"bad"}"></span>${esc(d.state||"never connected")}</span></span></div><div class="bd dev">
+    <span>Last heartbeat</span><span>${ago(d.age_min)}</span>
+    ${d.battery!=null?`<span>Battery</span><span>${d.battery}%${d.charging?" ⚡":""}</span>`:""}
+    <span>Queue on device</span><span>${d.queue_depth ?? "—"}</span><span>App</span><span>${esc(d.app_version||"—")}</span>
+    ${d.kind==="desktop"?`<span>Meeting audio permission</span><span>${d.extra.screen_permission===false?"⚠️ missing":"ok"}</span><span>Auto-record</span><span>${d.extra.auto_detect?"on":"off"}</span>`:""}
+    ${d.last_error?`<span>Last error</span><span style="color:var(--bad)">${esc(d.last_error)}</span>`:""}</div></div>`;
+  $("#main").innerHTML = pageTop("Status", "Devices, pipeline and alerts") + `
+    <div class="grid g2">${(o.devices||[]).map(dev).join("") || `<div class="card"><div class="bd empty">No devices paired.</div></div>`}</div>
+    <div class="grid g4" style="margin-top:14px">
+      <div class="card kpi"><div class="bd"><div class="l">Encrypted store</div><div class="v" style="font-size:18px;margin-top:6px"><span class="dot ${o.vault_ok?"ok":"bad"}" style="display:inline-block"></span> ${o.vault_ok?"mounted":"NOT mounted"}</div></div></div>
+      <div class="card kpi"><div class="bd"><div class="l">Transcription worker</div><div class="v" style="font-size:18px;margin-top:6px"><span class="dot ${o.worker_alive?"ok":"bad"}" style="display:inline-block"></span> ${o.worker_alive?"running":"DOWN"}</div></div></div>
+      <div class="card kpi"><div class="bd"><div class="l">Processing queue</div><div class="v">${o.queue_depth ?? 0}</div><div class="s">last upload ${o.last_sync ? ago((Date.now()/1000 - o.last_sync)/60) : "never"}</div></div></div>
+      <div class="card kpi"><div class="bd"><div class="l">Rejected (24 h)</div><div class="v">${o.failures_24h ?? 0}</div><div class="s">${o.quarantined ?? 0} in quarantine · gaps today ${o.gaps_today_min ?? 0} min</div></div></div>
+    </div>
+    <div class="card" style="margin-top:14px" id="qcard"><div class="hd"><h3>🎯 Quality (last 7 days)</h3><span class="x">measured from your corrections</span></div><div class="bd"><span class="spin"></span></div></div>
+    <div class="card" style="margin-top:14px"><div class="hd"><h3>Active alerts</h3></div><div class="bd">${(o.alerts||[]).length ? o.alerts.map(a => `<div class="todo"><span class="dot bad" style="margin-top:7px"></span><div class="tt">${esc(a.title||a.key)}<div class="meta">${ago((Date.now()/1000-a.ts)/60)}</div></div></div>`).join("") : `<div class="empty">None — no silent failures.</div>`}</div></div>
+    <div class="card" style="margin-top:14px"><div class="hd"><h3>Recent warnings</h3></div><div class="bd">${(o.recent_errors||[]).length ? o.recent_errors.map(e => `<div class="todo"><div class="tt"><b>${esc(e.kind)}</b> <span class="meta">${ago((Date.now()/1000-e.ts)/60)}</span><div class="meta">${esc((e.message||"").slice(0,200))}</div></div></div>`).join("") : `<div class="empty">None.</div>`}</div></div>`;
+  loadQuality();
+}
+
+async function loadQuality() {
+  const el = $("#qcard"); if (!el) return;
+  let q; try { q = await api("/quality"); } catch (e) { el.remove(); return; }
+  const pct = v => v == null ? "—" : Math.round(v * 100) + "%";
+  const row = (l, v, d) => `<div class="todo"><div class="tt"><b>${l}</b> <span class="meta">${d}</span></div><span style="font-weight:700;font-variant-numeric:tabular-nums">${v}</span></div>`;
+  el.querySelector(".bd").innerHTML = `<div style="font-size:30px;font-weight:700">${q.score ?? "—"}<small style="font-size:14px;color:var(--faint)">/100</small></div>` +
+    row("To-dos right", pct(q.todo_precision), `${q.todos.kept} kept · ${q.todos.not_mine} not mine · ${q.todos.not_a_task} not a task`) +
+    row("Speech with a name", pct(q.named_speech), `${q.speakers.speech_hours} h of speech · ${q.speakers.voice_fixes + q.speakers.line_fixes} fixes by you`) +
+    row("Voice check (gold set)", pct(q.voice_gold), q.voice && q.voice.tested ? `${q.voice.correct}/${q.voice.tested} named samples recognised from other recordings` : "grows as you name voices in 2+ recordings") +
+    row("Transcripts accepted", pct(q.transcript_success), `${q.transcripts.done} ok · ${q.transcripts.rejected_or_failed} rejected · ${q.transcripts.no_speech} silence`) +
+    row("Facts right", pct(q.fact_precision), `${q.memory.confirmed} confirmed · ${q.memory.rejected} rejected`) +
+    row("Predictions came true", pct(q.prediction_rate), q.predictions && q.predictions.scored ? `${q.predictions.came_true}/${q.predictions.scored}` : "scored every night from now on");
+}
+
+// ---------- Teach ----------
+async function vTeach() {
+  const r = await api("/teach");
+  const cards = r.cards;
+  $("#main").innerHTML = pageTop("Teach", "A few quick answers a day make AIOS Ear fit your real life. Every answer changes what it does next — voices it recognises, who's who, what's done.") +
+    (cards.length ? `<div class="card"><div class="bd">${cards.map(teachCard).join("")}</div></div>` : `<div class="card"><div class="bd"><div class="empty">Nothing to ask right now — new questions appear as it meets new voices and people.</div></div></div>`) +
+    `<div class="meta" style="margin-top:10px">More to teach: <a href="#" onclick="go('memory');return false">memory check-in</a> · <a href="#" onclick="go('people');return false">voices & duplicate people</a></div><datalist id="plist2"></datalist>`;
+  document.querySelectorAll("[data-tc]").forEach(bindTeach);
+  api("/people").then(ps => { const dl = $("#plist2"); if (dl) dl.innerHTML = ps.map(x => `<option value="${esc(x.name)}">`).join(""); }).catch(() => {});
+}
+function teachCard(c) {
+  const d = c.data || {};
+  let body = "", btns = "";
+  if (c.kind === "voice_confirm") {
+    body = `<div class="meta">${esc(fmtDay(d.day))} · ${(d.lines || []).map(l => "“" + esc(l.slice(0, 110)) + "”").join("<br>")}</div>
+      ${d.audio ? `<button class="btn" style="padding:2px 10px;margin-top:6px" data-play>▶ Listen</button><audio style="display:none"></audio>` : `<div class="meta">(audio no longer kept — judge from the words)</div>`}
+      <div class="tc-ed" style="display:none;margin-top:6px"><input list="plist2" placeholder="Who is it then? (blank = don't know)" style="width:260px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"> <button class="btn" data-ch="no" style="padding:3px 10px">Save</button></div>`;
+    btns = `<button class="btn" data-ch="yes">Yes</button><button class="btn" data-open>No…</button>`;
+  } else if (c.kind === "relation") {
+    body = `<div class="meta">${d.conversations} conversations${(d.recent || []).filter(Boolean).length ? " · e.g. " + d.recent.filter(Boolean).slice(0, 2).map(esc).join(" · ") : ""}${d.guess ? ` · looks like <b>${esc(d.guess)}</b>${d.why ? " (" + esc(d.why) + ")" : ""}` : ""}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${(c.options || []).map(o => `<button class="btn" style="padding:2px 10px;${o === d.guess ? "border-color:var(--gold);color:var(--gold)" : ""}" data-ch="${esc(o)}">${esc(o)}</button>`).join("")}</div>`;
+  } else if (c.kind === "voice_conflict") {
+    body = `<div class="meta">A: ${esc(d.a.where)}<br>B: ${esc(d.b.where)}<br>(they sound ${d.similarity < 0.15 ? "completely" : "very"} different)</div>
+      <div class="tc-ed" style="margin-top:6px"><input list="plist2" placeholder="If one is someone else: who? (optional)" style="width:280px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"></div>`;
+    btns = `<button class="btn" data-ch="same">Same person</button><button class="btn" data-ch="a_wrong">A is someone else</button><button class="btn" data-ch="b_wrong">B is someone else</button>`;
+  } else if (c.kind === "thread_merge") {
+    body = `<div class="meta"><b>${esc(d.a)}</b> — ${esc(d.a_now || "")}<br><b>${esc(d.b)}</b> — ${esc(d.b_now || "")}</div>`;
+    btns = `<button class="btn" data-ch="same">Same — merge</button><button class="btn" data-ch="different">Different</button>`;
+  } else if (c.kind === "todo_person") {
+    body = `<div class="meta">${esc(fmtDay(d.day))}${d.quote ? " · “" + esc(d.quote.slice(0, 200)) + "”" : ""}</div>
+      <div class="tc-ed" style="margin-top:6px"><input list="plist2" placeholder="Person" style="width:200px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"> <button class="btn" data-ch="person" style="padding:3px 10px">Save</button></div>`;
+    btns = `${d.direction === "by_me" ? `<button class="btn" data-ch="mine">Just me</button>` : ""}<button class="btn" data-ch="not_a_task">Not a task</button>`;
+  } else if (c.kind === "todo_owner") {
+    body = `<div class="meta">${esc(fmtDay(d.day))}${d.quote ? " · “" + esc(d.quote.slice(0, 200)) + "”" : ""}</div>`;
+    btns = `<button class="btn" data-ch="yes">Yes</button><button class="btn" data-ch="not_mine">Not mine</button><button class="btn" data-ch="not_a_task">Not a task</button>`;
+  } else if (c.kind === "todo_done") {
+    const pr = d.proof || {};
+    body = `<div class="meta">${esc(pr.kind === "screen" ? "🖥 seen on screen" : "🗣 said")} · ${esc(pr.where || "")} · ${pr.t ? esc(new Date(pr.t * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })) : ""}<br>“${esc((pr.text || "").slice(0, 220))}”${pr.why ? `<br><i>${esc(pr.why)}</i>` : ""}</div>`;
+    btns = `<button class="btn" data-ch="yes">Yes, done</button><button class="btn" data-ch="no">Not yet</button>`;
+  }
+  return `<div class="todo" data-tc="${c.id}" style="align-items:flex-start"><div class="tt"><b>${esc(c.question)}</b>${body}</div><div style="display:flex;gap:6px;flex:none">${btns}<button class="btn" data-ch="skip" title="Skip">✕</button></div></div>`;
+}
+function bindTeach(row) {
+  const id = row.dataset.tc;
+  const send = async (choice, text) => {
+    row.querySelectorAll("button").forEach(b => b.disabled = true);
+    try { const r = await api("/teach/" + id, { method: "POST", body: JSON.stringify({ choice, text }) });
+      row.remove(); refreshOverview();
+      if (r.renamed_to) toast(`Fixed: now “${r.renamed_to}” in ${r.recordings_fixed} recording(s) — that voice won't be matched to them again.`);
+      else if (r.relation) toast(`Saved: ${r.relation}. Summaries and to-dos use this from now on.`);
+      else if (choice === "yes") toast("Thanks — learned.");
+    } catch (e) { toast("Couldn't save: " + e.message); row.querySelectorAll("button").forEach(b => b.disabled = false); }
+  };
+  row.querySelectorAll("[data-ch]").forEach(b => b.onclick = () => { const inp = row.querySelector(".tc-ed input"); send(b.dataset.ch, inp ? inp.value.trim() : undefined); });
+  const op = row.querySelector("[data-open]"); if (op) op.onclick = () => { const e = row.querySelector(".tc-ed"); e.style.display = ""; e.querySelector("input").focus(); };
+  const pl = row.querySelector("[data-play]"); if (pl) pl.onclick = async () => {
+    pl.disabled = true; pl.textContent = "…";
+    try { const res = await fetch(API + "/teach/" + id + "/clip", { headers: { Authorization: "Bearer " + token() } });
+      if (!res.ok) throw new Error("audio no longer kept");
+      const a = row.querySelector("audio"); a.src = URL.createObjectURL(await res.blob()); a.play(); pl.textContent = "▶ Play again"; }
+    catch (e) { pl.textContent = e.message; }
+    pl.disabled = false;
+  };
+}
+
+// ---------- Connect AI tools ----------
+const CX_TOOLS_ORDER = ["claude-code", "claude-desktop", "cursor", "vscode", "windsurf", "codex", "other"];
+async function vConnect() {
+  const r = await api("/connections");
+  const live = r.connections.filter(c => !c.revoked_at), gone = r.connections.filter(c => c.revoked_at);
+  const when = t => t ? ago((Date.now() / 1000 - t) / 60) : "never";
+  $("#main").innerHTML = pageTop("Connect AI tools", "Give Claude, Cursor or any MCP tool access to your memory. One key per tool — revoke any time. Works on devices signed in to Tailscale.") + `
+    <div class="card"><div class="hd"><h3>New connection</h3></div><div class="bd" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select id="cxtool" style="padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel)">${CX_TOOLS_ORDER.map(k => `<option value="${k}">${esc(r.tools[k])}</option>`).join("")}</select>
+      <input id="cxname" placeholder="Which device? e.g. laptop" style="flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel)">
+      <button class="btn pri" id="cxgo">Create key & setup</button></div></div>
+    <div id="cxout"></div>
+    <div class="card" style="margin-top:14px"><div class="hd"><h3>Your connections</h3><span class="x">what the tools can see: summaries, to-dos, people, threads, diary — never raw transcripts or screens</span></div><div class="bd">
+      ${live.length ? live.map(c => `<div class="todo"><div class="tt"><b>${esc(c.label || c.id)}</b><div class="meta">${esc(c.id)} · created ${esc(new Date(c.created_at * 1000).toLocaleDateString())} · last used ${esc(when(c.last_used))}</div></div><button class="btn" data-rv="${esc(c.id)}" style="padding:3px 10px">Revoke</button></div>`).join("") : `<div class="empty">No AI tools connected yet.</div>`}
+      ${gone.length ? `<div class="meta" style="margin-top:8px">${gone.length} revoked</div>` : ""}</div></div>
+    <div class="meta" style="margin-top:10px">Claude on the web or phone app can't connect: it reaches tools from Anthropic's servers over the public internet, and this connector is private to your Tailscale network by design.</div>`;
+  $("#cxgo").onclick = async () => {
+    const tool = $("#cxtool").value, name = $("#cxname").value.trim() || $("#cxtool").selectedOptions[0].textContent;
+    $("#cxgo").disabled = true;
+    try { const k = await api("/connections", { method: "POST", body: JSON.stringify({ tool, name }) }); cxShow(k); vConnectList(); }
+    catch (e) { toast("Couldn't create: " + e.message); }
+    $("#cxgo").disabled = false;
+  };
+  document.querySelectorAll("[data-rv]").forEach(b => b.onclick = async () => {
+    if (!confirm("Revoke " + b.dataset.rv + "? That tool loses access immediately.")) return;
+    await api("/connections/" + encodeURIComponent(b.dataset.rv) + "/revoke", { method: "POST" }); toast("Revoked"); vConnect();
+  });
+}
+async function vConnectList() { /* list refresh without wiping the setup box */
+  const out = $("#cxout").innerHTML; await vConnect(); $("#cxout").innerHTML = out; bindCopy();
+}
+function cxShow(k) {
+  const block = (title, text, hint) => `<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(title)}</b><button class="btn" style="padding:2px 10px" data-copy="${esc(text)}">Copy</button></div>
+    ${hint ? `<div class="meta">${esc(hint)}</div>` : ""}<pre style="white-space:pre-wrap;word-break:break-all;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px;margin:4px 0 0;font-size:12.5px">${esc(text)}</pre></div>`;
+  const main = k.tool !== "other" ? block(`${k.tool_label} — paste this`, k[k.tool], k.where[k.tool]) : "";
+  $("#cxout").innerHTML = `<div class="card" style="margin-top:14px;border-color:var(--gold)"><div class="hd"><h3>🔑 ${esc(k.name)} is ready</h3><span class="x">the key is shown only now — copy what you need</span></div><div class="bd">
+    ${main}
+    ${block("One link (the key is inside — for tools that only ask for a URL)", k.one_link)}
+    ${block("Or: URL + header", k.url + "\n" + k.header)}
+    ${k.studio_link ? block("On the home server Mac itself: use this link instead", k.studio_link, "The Studio can't reach its own ts.net address, so tools running on the Studio connect locally.") : ""}
+    <details style="margin-top:12px"><summary class="meta" style="cursor:pointer">Setup for other tools</summary>${CX_TOOLS_ORDER.filter(t => t !== k.tool && k[t]).map(t => block(t, k[t], k.where[t])).join("")}</details>
+  </div></div>`;
+  bindCopy();
+}
+function bindCopy() {
+  document.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied ✓"; setTimeout(() => b.textContent = "Copy", 1500); }
+    catch (e) { toast("Select the text and copy it"); }
+  });
+}
+
+// ---------- Threads ----------
+const TH_ST = { active: ["active", ""], waiting: ["waiting on someone", "grey"], blocked: ["blocked", ""], done: ["done", "grey"] };
+async function vThreads() {
+  const list = await api("/threads");
+  const row = t => `<div class="conv" onclick="go('thread:${t.id}')"><div class="t" style="font-size:12px">${esc(ago((Date.now() / 1000 - t.last_t) / 60))}</div><div><div class="ti">${esc(t.title)} <span class="chip ${TH_ST[t.status] ? TH_ST[t.status][1] : ""}" style="${t.status === "blocked" ? "background:var(--badbg);color:var(--bad)" : ""}">${esc(TH_ST[t.status] ? TH_ST[t.status][0] : t.status)}</span> <span class="meta">${t.n_events} updates${t.people.length ? " · " + t.people.slice(0, 4).map(esc).join(", ") : ""}</span></div>
+    <div class="su">${esc(t.summary || "")}</div>${t.next.length ? `<div class="meta" style="margin-top:3px">Next: ${t.next.map(esc).join(" · ")}</div>` : ""}</div></div>`;
+  const live = list.filter(t => t.status !== "done"), done = list.filter(t => t.status === "done");
+  $("#main").innerHTML = pageTop("Threads", "The ongoing matters in your life, followed across every conversation — where each stands and what's next") +
+    `<div class="card"><div class="bd">${live.length ? live.map(row).join("") : `<div class="empty">Threads appear as conversations are read (in the background, when the home server Mac is idle).</div>`}</div></div>` +
+    (done.length ? `<div class="sec" style="margin-top:16px">Closed</div><div class="card"><div class="bd">${done.map(row).join("")}</div></div>` : "");
+}
+async function vThread(id) {
+  const t = await api("/thread/" + id);
+  const ICO = { decision: "✅", update: "•", problem: "⚠️", next: "→", question: "❓", done: "🏁" };
+  const byDay = {}; t.events.forEach(e => (byDay[e.day] = byDay[e.day] || []).push(e));
+  $("#main").innerHTML = pageTop(t.title, `<a href="#" onclick="go('threads');return false">← Threads</a> · ${esc(t.status)} · ${t.n_events} updates · since ${esc(fmtDay(new Date(t.first_t * 1000).toISOString().slice(0, 10)))}`) +
+    `<div class="card"><div class="hd"><h3>Where it stands</h3></div><div class="bd"><p style="font-size:15px;margin:0">${esc(t.summary || "")}</p>${t.next.length ? `<div class="sec">Next</div>${t.next.map(n => `<div>→ ${esc(n)}</div>`).join("")}` : ""}${t.people.length ? `<div class="meta" style="margin-top:8px">People: ${t.people.map(n => `<a href="#" onclick="openPerson('${esc(n).replace(/'/g, "")}');return false">${esc(n)}</a>`).join(", ")}</div>` : ""}</div></div>
+    ${t.todos.length ? `<div class="card" style="margin-top:14px"><div class="hd"><h3>Open to-dos on this</h3></div><div class="bd">${todoBlock(t.todos.map(k => ({ ...k, done: 0 })))}</div></div>` : ""}
+    <div class="card" style="margin-top:14px"><div class="hd"><h3>Timeline</h3><span class="x">click an update to open the conversation</span></div><div class="bd">${Object.keys(byDay).sort().reverse().map(d => `<div class="sec">${esc(fmtDay(d))}</div>` + byDay[d].map(e => `<div class="todo" style="cursor:pointer" onclick="openConv('${esc(e.conv_id)}')"><span class="meta" style="min-width:44px">${esc(clk(e.t))}</span><div class="tt">${ICO[e.kind] || "•"} ${esc(e.text)}<div class="meta">${esc(e.conv_title || "")}</div></div></div>`).join("")).join("")}</div></div>`;
+  bindTodos();
+}
+
+// ---------- Search ----------
+async function doSearch(q) {
+  if (!q.trim()) return;
+  const r = await api("/search?q=" + encodeURIComponent(q));
+  $("#main").innerHTML = pageTop(`Search: “${q}”`, `${(r.best || []).length} best matches · ${r.conversations.length} conversations · ${r.transcripts.length} exact transcript matches`) +
+    `${(r.best || []).length ? `<div class="card" style="margin-bottom:14px"><div class="hd"><h3>Best matches</h3><span class="x">by meaning and exact words · Hindi, Hinglish, English</span></div><div class="bd">${r.best.map(b => `<div class="conv" onclick="openConv('${esc(b.id)}')"><div class="t">${esc((b.day || "").slice(5))}</div><div><div class="ti">${esc(b.title || "Conversation")} <span class="chip grey">${esc(b.kind)}</span></div><div class="su">${esc(b.text)}</div></div></div>`).join("")}</div></div>` : ""}
+     <div class="card"><div class="hd"><h3>Conversations</h3></div><div class="bd">${r.conversations.map(convRow).join("") || `<div class="empty">None.</div>`}</div></div>
+     <div class="card" style="margin-top:14px"><div class="hd"><h3>In transcripts</h3></div><div class="bd">${r.transcripts.map(t => `<div class="conv" onclick="${t.conversation?`openConv('${esc(t.conversation.id)}')`:""}"><div class="t">${esc(t.day.slice(5))}</div><div><div class="ti">${esc(t.conversation?t.conversation.title||"Conversation":"Transcript")}</div><div class="su">${esc(t.snip).replace(/\[/g,"<b>").replace(/\]/g,"</b>")}</div></div></div>`).join("") || `<div class="empty">None.</div>`}</div></div>`;
+}
+
+// ---------- Ask ----------
+let thread = null, busy = false;
+async function vAsk() {
+  const ths = await api("/threads");
+  $("#main").innerHTML = pageTop("Ask", "Answers come only from your own captured conversations, calls, meetings and to-dos — local model, no internet.") + `
+  <div class="ask"><div class="card threads"><div class="bd"><button class="btn pri" style="width:100%;margin-bottom:10px" onclick="thread=null;vAsk()">New question</button>
+    ${ths.map(t => `<div class="th ${t.thread===thread?"on":""}" onclick="thread='${esc(t.thread)}';vAsk()">${esc(t.first||"…")}</div>`).join("")}</div></div>
+  <div class="card chat"><div class="bd" style="display:flex;flex-direction:column;height:100%;min-height:0">
+    <div class="msgs" id="msgs"></div>
+    <div class="composer"><textarea id="q" placeholder="e.g. What did I promise Maya this week?"></textarea><button class="btn pri" id="send">Ask</button></div>
+  </div></div></div>`;
+  const msgs = $("#msgs");
+  if (thread) { (await api("/thread/" + thread)).forEach(m => addMsg(m.role, m.content, m.sources)); }
+  else msgs.innerHTML = `<div class="sugg">${["What did I commit to today?","Summarise yesterday","What's overdue and who is waiting on me?","Who did I spend the most time with this week?","What's still open with Maya?","How is my time lining up with my goals?"].map(s=>`<button onclick="$('#q').value=this.textContent;send()">${esc(s)}</button>`).join("")}</div>`;
+  $("#send").onclick = send;
+  $("#q").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
+  $("#q").focus();
+}
+function addMsg(role, text, sources) {
+  const msgs = $("#msgs"); const d = document.createElement("div"); d.className = "msg " + (role === "user" ? "u" : "a");
+  if (role === "user") d.textContent = text;
+  else {
+    const byTag = Object.fromEntries((sources||[]).map(s => [s.tag, s]));
+    const byId = Object.fromEntries((sources||[]).map(s => [s.id || s.tag, s]));
+    d.innerHTML = md(text).replace(/\[([^\[\]\s]{1,80})\]/g, (m, t) => (byTag[t] || byId[t]) ? `<span class="cite" data-t="${esc(t)}">${esc(t.includes(":") ? t.split(":")[0] : (t.length > 10 ? "source" : t))}</span>` : m) +
+      ((sources||[]).length ? `<div class="src">${sources.map(s => `<span class="cite" data-t="${esc(s.tag || s.id)}" title="${esc(s.title||"")}">${esc(s.day ? s.day.slice(5) + " · " : "")}${esc((s.title||s.id||"").toString().slice(0,42))}</span>`).join("")}</div>` : "");
+    d.querySelectorAll(".cite").forEach(el => el.onclick = () => { const s = byTag[el.dataset.t] || byId[el.dataset.t]; if (!s) return;
+      const id = s.id || ""; const typ = s.type || "";
+      if (id.startsWith("todo:") || typ === "todo") go("todos");
+      else if (id.startsWith("fact:")) go("memory");
+      else if (id.startsWith("person:")) openPerson(id.slice(7));
+      else if (id.startsWith("goal:")) go("goals");
+      else if (typ === "debrief") vDay(s.day);
+      else if (id.startsWith("at:")) { const t = +id.slice(3); RW.day = rwISO(t * 1000); RW.ts = t; go("rewind"); }
+      else if (id.startsWith("review:")) { RVD = id.slice(7); RVK = "evening"; go("insights"); }
+      else if (!id.includes(":") || id.startsWith("meeting:")) openConv(id); });
+  }
+  msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; return d;
+}
+async function send() {
+  const q = $("#q").value.trim(); if (!q || busy) return;
+  busy = true; $("#q").value = ""; const sg = document.querySelector(".sugg"); if (sg) sg.remove();
+  addMsg("user", q); const w = addMsg("assistant", ""); w.innerHTML = `<span class="spin"></span> searching your conversations…`;
+  try { const r = await api("/ask", { method: "POST", body: JSON.stringify({ q, thread }) }); thread = r.thread; w.remove(); addMsg("assistant", r.answer, r.sources); }
+  catch (e) { w.textContent = "Couldn't answer: " + e.message; }
+  busy = false;
+}
+
+
+// ---------- Insights ----------
+const IKIND = { overdue:"⏰", waiting:"⌛", brief:"📅", pattern:"🔁", relationship:"👥", weekly:"🗓" };
+let RVK = "evening", RVD = null;
+async function vInsights() {
+  RVD = RVD || rwISO(Date.now() - (new Date().getHours() < 12 ? 86400000 : 0));
+  const m = $("#main");
+  m.innerHTML = pageTop("Reviews", "Where your time went across laptop, home server Mac, Android and iPhone — numbers first, then what to do about it") +
+    `<div class="rw-head"><button class="btn" id="rvp">‹</button><b style="font-size:16px">${esc(fmtDay(RVD))}</b><button class="btn" id="rvn">›</button>
+     <div class="tabs" style="margin:0 0 0 8px">${["evening","morning","weekly"].map(k => `<button class="tab ${k===RVK?"on":""}" data-rk="${k}">${{evening:"🌙 Evening",morning:"🌅 Morning",weekly:"📅 Weekly"}[k]}</button>`).join("")}</div>
+     <button class="btn" id="rvr" style="margin-left:auto">↻ Refresh</button></div><div id="rvbody"><div class="card"><div class="bd"><span class="spin"></span> working it out…</div></div></div>
+     <div class="sec" style="margin-top:18px">Nudges</div><div id="rvnudges"></div>`;
+  const shift = n => { const x = new Date(RVD + "T12:00:00"); x.setDate(x.getDate() + n); RVD = rwISO(x); vInsights(); };
+  $("#rvp").onclick = () => shift(-1); $("#rvn").onclick = () => shift(1);
+  document.querySelectorAll("[data-rk]").forEach(b => b.onclick = () => { RVK = b.dataset.rk; vInsights(); });
+  $("#rvr").onclick = () => rvLoad(1);
+  rvLoad(0);
+  api("/insights").then(list => { const el = $("#rvnudges"); if (!el) return;
+    el.innerHTML = `<div class="card"><div class="bd">${list.filter(i => i.kind !== "pattern").slice(0, 12).map(i => `<div class="todo" style="${i.read?"opacity:.6":""}"><span style="font-size:18px">${IKIND[i.kind]||"💡"}</span><div class="tt"><b>${esc(i.title)}</b><div class="md" style="font-size:13.5px;color:var(--mut)">${md((i.body||"").slice(0,400))}</div></div></div>`).join("") || `<div class="empty">No follow-ups right now.</div>`}</div></div>`; }).catch(() => {});
+}
+function rvBars(obj, unit = "min") {
+  const e = Object.entries(obj || {}).filter(([, v]) => v > 0); if (!e.length) return `<div class="empty">—</div>`;
+  const mx = Math.max(...e.map(([, v]) => v));
+  const hm = v => v >= 60 ? `${Math.floor(v / 60)}h ${Math.round(v % 60)}m` : `${Math.round(v)}m`;
+  return e.map(([k, v]) => `<div style="display:grid;grid-template-columns:150px 1fr 64px;gap:8px;align-items:center;margin:4px 0"><span class="meta" style="color:var(--ink)">${esc(k)}</span><div style="height:10px;border-radius:5px;background:var(--panel2)"><div style="height:10px;border-radius:5px;width:${(v / mx * 100).toFixed(1)}%;background:${rwColor(k)}"></div></div><span class="meta" style="text-align:right">${unit === "min" ? hm(v) : v}</span></div>`).join("");
+}
+async function rvLoad(refresh) {
+  const el = $("#rvbody"); if (!el) return;
+  let r; try { r = await api(`/review/${RVD}/${RVK}${refresh ? "?refresh=1" : ""}`); } catch (e) { el.innerHTML = `<div class="card"><div class="bd empty">Couldn't build this review: ${esc(e.message)}</div></div>`; return; }
+  const d = RVK === "morning" ? (r.data.yesterday || {}) : r.data;
+  const text = `<div class="card"><div class="bd md" style="font-size:15px">${md(r.text || "No review text yet.")}</div></div>`;
+  if (RVK === "weekly") {
+    const toMin = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => { const m = String(v).match(/(?:(\d+)h\s*)?(\d+)m/); return [k, m ? (+(m[1] || 0)) * 60 + (+m[2]) : 0]; }));
+    el.innerHTML = text + `<div class="rw-moment" style="grid-template-columns:1fr 1fr"><div class="card"><div class="hd"><h3>This week</h3><span class="x">${d.days_with_data ?? "?"} days with data</span></div><div class="bd">${rvBars(toMin(d.time_this_week || d.attention_this))}</div></div>
+      <div class="card"><div class="hd"><h3>Last week</h3></div><div class="bd">${typeof d.time_last_week === "string" ? `<div class="empty">${esc(d.time_last_week)}</div>` : rvBars(toMin(d.time_last_week || d.attention_last))}</div></div></div>
+      ${(d.threads_moved || []).length ? `<div class="card" style="margin-top:14px"><div class="hd"><h3>🧵 Moved this week</h3></div><div class="bd">${d.threads_moved.map(t => `<div class="todo"><div class="tt"><b>${esc(t.title)}</b> <span class="chip grey">${esc(t.status)}</span><div class="meta">${esc(t.now || "")}</div></div></div>`).join("")}</div></div>` : ""}
+      ${(d.threads_stalled || []).length ? `<div class="card" style="margin-top:14px"><div class="hd"><h3>⏸ Stalled</h3></div><div class="bd">${d.threads_stalled.map(t => `<div class="todo"><div class="tt"><b>${esc(t.title)}</b> <span class="meta">last moved ${esc(t.last)}</span>${(t.next || []).length ? `<div class="meta">Next: ${t.next.map(esc).join(" · ")}</div>` : ""}</div></div>`).join("")}</div></div>` : ""}`;
+    return;
+  }
+  el.innerHTML = text + `<div class="rw-moment">
+    <div class="card"><div class="hd"><h3>Where the time went</h3><span class="x">${d.first_active || ""}–${d.last_active || ""} · ${Math.round((d.active_min || 0) / 60 * 10) / 10}h active</span></div><div class="bd">${rvBars(d.attention_min)}</div></div>
+    <div><div class="card"><div class="hd"><h3>Focus</h3></div><div class="bd">
+        <div>Deep work: <b>${d.deep_work_min || 0} min</b> ${(d.deep_work_blocks || []).map(b => `<span class="chip grey">${b.from}–${b.to}</span>`).join(" ")}</div>
+        <div class="meta" style="margin-top:6px">App switches: ${d.app_switches_per_active_hour ?? "—"}/hour · late night: ${d.late_night_min || 0} min</div></div></div>
+      <div class="card" style="margin-top:14px"><div class="hd"><h3>🎬 What you watched</h3><span class="x">${(d.media_diary || {}).reels_sessions ? `${d.media_diary.reels_sessions} reels sessions · longest ${d.media_diary.longest_reels_min} min` : ""}</span></div><div class="bd">${rvBars(d.media_min)}<div id="rvmedia"></div></div></div>
+      <div class="card" style="margin-top:14px"><div class="hd"><h3>Talked with</h3><span class="x">${d.conversations || 0} conversations · ${d.meetings || 0} meetings</span></div><div class="bd">${rvBars(d.talk_min_by_person)}</div></div>
+      <div class="card" style="margin-top:14px"><div class="hd"><h3>Commitments</h3></div><div class="bd">${d.commitments_made || 0} made · <b>${d.commitments_done || 0} done</b>${(d.overdue || []).length ? `<div class="sec" style="margin-top:8px">Overdue</div>` + d.overdue.map(o => `<div class="meta">• ${esc(o.task)} <span class="chip" style="background:var(--badbg);color:var(--bad)">${esc(o.due_date || "")}</span></div>`).join("") : ""}</div></div>
+    </div></div>`;
+  rvMedia(d.day || RVD);
+}
+
+function mediaRows(list) {
+  const ico = { reels: "📱", "short videos": "📱", series: "📺", movie: "🎬", video: "▶️", podcast: "🎙", music: "🎵", live: "🔴", other: "▶️" };
+  return list.map(r => `<div class="todo" style="cursor:pointer" onclick="RW.day='${esc(r.day)}';RW.ts=${Math.round(r.start)};go('rewind')"><span class="meta" style="min-width:44px;font-variant-numeric:tabular-nums">${esc(clk(r.start))}</span><div class="tt">${ico[r.kind] || "▶️"} <b>${esc(r.title || r.kind)}</b>${r.episode ? ` <span class="chip grey">${esc(r.episode)}</span>` : ""} <span class="meta">· ${Math.round(r.minutes)} min${r.genre ? " · " + esc(r.genre) : ""}${r.language ? " · " + esc(r.language) : ""}${r.app ? " · " + esc(r.app) : ""}</span>${(r.topics || []).length ? `<div class="meta">${r.topics.map(esc).join(" · ")}</div>` : ""}</div></div>`).join("");
+}
+async function rvMedia(day) {
+  const el = $("#rvmedia"); if (!el) return;
+  try { const r = await api("/media/" + day); el.innerHTML = r.sessions.length ? `<div style="margin-top:8px">${mediaRows(r.sessions)}</div>` : ""; } catch (e) {}
+}
+
+// ---------- People ----------
+async function vPeople() { await vPeopleBase(); await peopleExtras(); }
+async function vPeopleBase() {
+  const list = await api("/people");
+  $("#main").innerHTML = pageTop("People", "Everyone you talk to — built from calls, meetings and named voices") +
+    `<div class="card"><div class="bd">${list.length ? list.map(p => `<div class="conv" onclick="openPerson('${esc(p.name).replace(/'/g,"")}')"><div class="t" style="font-size:22px">${p.voice?"🗣":"👤"}</div><div><div class="ti">${esc(p.name)} ${p.relation?`<span class="chip grey">${esc(p.relation)}</span>`:""}${p.i_owe?`<span class="chip">you owe ${p.i_owe}</span>`:""}${p.they_owe?`<span class="chip me">owes you ${p.they_owe}</span>`:""}</div><div class="su">${p.conversations} conversations · ${Math.round(p.minutes)} min together · last ${p.last_spoke?esc(fmtDay(p.last_spoke)):"—"}</div></div></div>`).join("") : `<div class="empty">No people yet. Open a conversation and name a speaker, or they appear from calls.</div>`}</div></div>`;
+}
+async function peopleExtras() {
+  const host = document.createElement("div"); host.id = "pextras";
+  const m = $("#main"); if (!m || $("#pextras")) return;
+  const hdr = m.querySelector(".card"); if (hdr) hdr.before(host); else m.appendChild(host);
+  const [vs, mg] = await Promise.all([api("/voices").catch(() => []), api("/people-merges").catch(() => [])]);
+  let h = "";
+  if (vs.length) h += `<div class="card" style="margin-bottom:14px"><div class="hd"><h3>🎙 Voices I keep hearing</h3><span class="x">name a voice once — every recording updates</span></div><div class="bd">${vs.map(v => `
+    <div class="todo" data-vid="${v.id}" style="align-items:flex-start"><div class="tt"><b>Unknown voice</b> <span class="meta">in ${v.n} conversations · ${v.days} days · ${Math.round(v.speech_s / 60)} min of speech${v.guess ? ` · sounds like <b>${esc(v.guess)}</b>?` : ""}</span>
+      ${v.samples.map((s, i) => `<div class="meta" style="margin-top:4px">“${esc(s.text)}”${s.audio ? ` <a href="#" data-play="${i}">▶ listen</a>` : ""}</div>`).join("")}<audio style="display:none"></audio></div>
+      <input list="plist2" placeholder="Who is this?" value="${esc(v.guess || "")}" style="width:140px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)">
+      <button class="btn" style="padding:4px 10px" data-vname>Save</button><button class="btn" style="padding:4px 8px" data-vskip title="Not a person / ignore">✕</button></div>`).join("")}<datalist id="plist2"></datalist></div></div>`;
+  if (mg.length) h += `<div class="card" style="margin-bottom:14px"><div class="hd"><h3>🧩 Same person?</h3></div><div class="bd">${mg.map(x => `
+    <div class="todo" data-mkey="${esc(x.key)}" data-keep="${esc(x.keep)}" data-merge="${esc(x.merge)}"><div class="tt"><b>${esc(x.merge)}</b> → <b>${esc(x.keep)}</b></div>
+      <button class="btn" style="padding:4px 10px" data-mdo>Merge</button><button class="btn" style="padding:4px 10px" data-mno>Not the same</button></div>`).join("")}</div></div>`;
+  host.innerHTML = h;
+  api("/people").then(ps => { const dl = $("#plist2"); if (dl) dl.innerHTML = ps.map(p => `<option value="${esc(p.name)}">`).join(""); }).catch(() => {});
+  host.querySelectorAll("[data-play]").forEach(a => a.onclick = async e => {
+    e.preventDefault(); const row = a.closest("[data-vid]"), au = row.querySelector("audio");
+    const r = await fetch(API + `/voices/${row.dataset.vid}/clip?i=${a.dataset.play}`, { headers: { Authorization: "Bearer " + token() } });
+    if (!r.ok) { toast("That recording's audio is no longer kept"); return; }
+    au.src = URL.createObjectURL(await r.blob()); au.play();
+  });
+  host.querySelectorAll("[data-vname]").forEach(b => b.onclick = async () => {
+    const row = b.closest("[data-vid]"), name = row.querySelector("input").value.trim(); if (!name) return;
+    b.disabled = true; const r = await api(`/voices/${row.dataset.vid}`, { method: "POST", body: JSON.stringify({ name }) });
+    toast(`${name}: ${r.lines || 0} lines in ${r.recordings || 0} recordings updated, voice learned`); row.remove();
+  });
+  host.querySelectorAll("[data-vskip]").forEach(b => b.onclick = async () => { const row = b.closest("[data-vid]"); await api(`/voices/${row.dataset.vid}`, { method: "POST", body: JSON.stringify({ dismiss: true }) }); row.remove(); });
+  host.querySelectorAll("[data-mdo]").forEach(b => b.onclick = async () => { const row = b.closest("[data-mkey]"); b.disabled = true;
+    await api("/people-merges", { method: "POST", body: JSON.stringify({ keep: row.dataset.keep, merge: row.dataset.merge }) }); toast("Merged"); vPeople(); });
+  host.querySelectorAll("[data-mno]").forEach(b => b.onclick = async () => { const row = b.closest("[data-mkey]"); await api("/people-merges", { method: "POST", body: JSON.stringify({ dismiss: row.dataset.mkey }) }); row.remove(); });
+}
+async function uploadVoiceSample(name, blob, filename) {
+  const fd = new FormData(); fd.append("file", blob, filename);
+  const r = await fetch(API + "/person/" + encodeURIComponent(name) + "/voice-sample", { method: "POST", headers: { Authorization: "Bearer " + token() }, body: fd });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+}
+function bindVoiceSample(name) {
+  const f = $("#vsfile"); if (f) f.onchange = async () => { if (!f.files[0]) return;
+    toast("Learning the voice…");
+    try { const j = await uploadVoiceSample(name, f.files[0], f.files[0].name); toast(`Learned ${j.seconds}s of ${name}'s voice (${j.clips} sample${j.clips > 1 ? "s" : ""})${j.auto_naming ? " · automatic naming is on" : " · one more sample turns on automatic naming"}`); vPerson(name); }
+    catch (e) { toast("Couldn't use that clip: " + e.message); } };
+  const b = $("#vsrec"); if (b) b.onclick = async () => {
+    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { toast("Microphone not available in this browser"); return; }
+    const rec = new MediaRecorder(stream), parts = []; rec.ondataavailable = e => parts.push(e.data);
+    rec.onstop = async () => { stream.getTracks().forEach(t => t.stop());
+      try { const j = await uploadVoiceSample(name, new Blob(parts, { type: rec.mimeType || "audio/webm" }), "recording.webm"); toast(`Learned ${j.seconds}s of ${name}'s voice`); vPerson(name); }
+      catch (e) { toast("Couldn't use that recording: " + e.message); } };
+    rec.start(); b.disabled = true; let left = 15; b.textContent = `Recording… ${left}s`;
+    const iv = setInterval(() => { left--; b.textContent = `Recording… ${left}s`; if (left <= 0) { clearInterval(iv); rec.stop(); b.disabled = false; b.textContent = "Record 15 s"; } }, 1000);
+  };
+}
+async function vPerson(name) {
+  $("#main").innerHTML = pageTop(name, `<a href="#" onclick="go('people');return false">← People</a>`) + `<div class="card"><div class="bd"><span class="spin"></span> building profile…</div></div>`;
+  const p = await api("/person/" + encodeURIComponent(name));
+  if (!view.startsWith("person:")) return;          // user navigated away while loading
+  const tk = (list) => todoBlock(list);
+  $("#main").innerHTML = pageTop(p.person.name, `<a href="#" onclick="go('people');return false">← People</a> · ${p.voice_samples ? "voice known 🗣" : "voice not learned yet"}`) + `
+  <div class="grid g4">
+    <div class="card kpi"><div class="bd"><div class="l">Time together</div><div class="v">${Math.round(p.minutes_together)}<small style="font-size:14px;color:var(--faint)"> min</small></div></div></div>
+    <div class="card kpi"><div class="bd"><div class="l">Conversations</div><div class="v">${p.conversations.filter(c=>c.how==="spoke").length}</div><div class="s">+ ${p.conversations.filter(c=>c.how!=="spoke").length} mentions</div></div></div>
+    <div class="card kpi"><div class="bd"><div class="l">You owe</div><div class="v">${p.i_owe.length}</div></div></div>
+    <div class="card kpi"><div class="bd"><div class="l">They owe you</div><div class="v">${p.they_owe.length}</div><div class="s">last spoke ${p.last_spoke?esc(fmtDay(p.last_spoke)):"—"}</div></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><div class="hd"><h3>🎙 Voice</h3><span class="x">a clean sample lets AIOS Ear recognise ${esc(p.person.name)} by voice (2 samples turn on automatic naming)</span></div><div class="bd" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <span class="meta">${p.voice_samples || 0} sample(s) on file.</span>
+    <label class="btn" style="cursor:pointer">Add a voice sample<input type="file" accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav,.aac,.amr" id="vsfile" style="display:none"></label>
+    <button class="btn" id="vsrec">Record 15 s</button>
+    <span class="meta">Best: a WhatsApp voice note from ${esc(p.person.name)}, or 15 s of them talking with no one else.</span></div></div>
+  ${(p.duties || []).length ? `<div class="card" style="margin-top:14px"><div class="hd"><h3>📌 Standing responsibilities you gave ${esc(p.person.name)}</h3><span class="x">not to-dos — how they're expected to work</span></div><div class="bd">${p.duties.map(k => `<div class="todo"><div class="tt">${esc(k.task)}<div class="meta">since ${esc(fmtDay(k.day))}</div></div></div>`).join("")}</div></div>` : ""}
+  ${(p.threads || []).length ? `<div class="card" style="margin-top:14px"><div class="hd"><h3>🧵 What you have going with ${esc(p.person.name)}</h3></div><div class="bd">${p.threads.map(t => `<div class="conv" onclick="go('thread:${t.id}')"><div class="t" style="font-size:12px">${esc(t.status)}</div><div><div class="ti">${esc(t.title)}</div><div class="su">${esc(t.summary || "")}</div></div></div>`).join("")}</div></div>` : ""}
+  <div class="grid g2" style="margin-top:14px">
+    <div class="grid" style="align-content:start">
+      <div class="card"><div class="hd"><h3>Brief</h3><span class="x"><a href="#" onclick="event.preventDefault();this.textContent='refreshing…';api('/person/${encodeURIComponent(name)}?refresh=true').then(()=>vPerson('${esc(name).replace(/'/g,"")}'))">refresh</a></span></div><div class="bd md" id="pbrief">${p.brief ? md(p.brief) : `<span class="spin"></span> writing a brief…`}</div></div>
+      <div class="card"><div class="hd"><h3>Conversations</h3></div><div class="bd">${p.conversations.slice(0,30).map(c => convRow(c).replace('<div class="ti">', `<div class="ti">${c.how==="mentioned"?'<span class="chip grey">mentioned</span>':""}`)).join("") || `<div class="empty">None.</div>`}</div></div>
+    </div>
+    <div class="grid" style="align-content:start">
+      <div class="card"><div class="hd"><h3>Open loops</h3></div><div class="bd">${tk([...p.i_owe, ...p.they_owe])}</div></div>
+      <div class="card"><div class="hd"><h3>Topics</h3></div><div class="bd">${p.topics.map(([t,m]) => `<div class="catrow"><span>${esc(t)}</span><div class="bar"><i style="width:${Math.min(100, m / Math.max(1, p.topics[0][1]) * 100).toFixed(0)}%"></i></div><span>${Math.round(m)}m</span></div>`).join("") || `<div class="empty">—</div>`}</div></div>
+      <div class="card"><div class="hd"><h3>About them</h3></div><div class="bd">
+        <input id="prel" placeholder="Relation (e.g. the company ops lead, mother, client)" value="${esc(p.person.relation||"")}" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--panel);margin-bottom:8px">
+        <textarea id="pnotes" placeholder="Notes" style="width:100%;height:70px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--panel)">${esc(p.person.notes||"")}</textarea>
+        <button class="btn" onclick="api('/person',{method:'POST',body:JSON.stringify({name:'${esc(name).replace(/'/g,"")}',relation:$('#prel').value,notes:$('#pnotes').value})}).then(()=>toast('Saved'))">Save</button>
+        <button class="btn" onclick="if(confirm('Hide ${esc(name).replace(/'/g,"")} from People? (e.g. a misheard name)'))api('/person',{method:'POST',body:JSON.stringify({name:'${esc(name).replace(/'/g,"")}',hidden:true})}).then(()=>go('people'))">Hide</button></div></div>
+    </div>
+  </div>`;
+  bindTodos(); bindVoiceSample(p.person.name);
+  if (p.brief_stale) api("/person/" + encodeURIComponent(name) + "/brief").then(r => { const el = $("#pbrief"); if (el && r.brief) el.innerHTML = md(r.brief); }).catch(()=>{});
+}
+
+// ---------- Goals ----------
+async function vGoals() {
+  const [list, ov] = [await api("/goals"), OV];
+  const cats = ["company-teaching","company-admin","company-mentor-coordination","venture-a","website","venture-b","lms-build","aios-build","other-venture","personal","family","job-search"];
+  $("#main").innerHTML = pageTop("Goals", "Everything else — plans, the morning priorities, the weekly review — is measured against these") + `
+  <div class="card"><div class="hd"><h3>New goal</h3></div><div class="bd" style="display:grid;gap:8px;grid-template-columns:2fr 1fr 1fr">
+    <input id="gt" placeholder="e.g. Launch the Venture A pilot" style="padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--panel)">
+    <select id="gh" style="padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--panel)"><option>weekly</option><option selected>monthly</option><option>quarterly</option><option>yearly</option><option>daily</option></select>
+    <input id="gd" type="date" style="padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--panel)">
+    <input id="gk" placeholder="Keywords (comma-separated), e.g. pilot, venture-a, Meera" style="grid-column:1/3;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--panel)">
+    <select id="gc" multiple size="3" style="padding:4px;border:1px solid var(--line);border-radius:9px;background:var(--panel)">${cats.map(c=>`<option>${c}</option>`).join("")}</select>
+    <button class="btn pri" style="grid-column:1/4" onclick="saveGoal()">Add goal</button></div></div>
+  <div class="grid" style="margin-top:14px">${list.length ? list.map(g => { const p = g.progress; const days = Object.entries(p.by_day); const mx = Math.max(1, ...days.map(d=>d[1]));
+    return `<div class="card" style="${g.status!=="active"?"opacity:.6":""}"><div class="hd"><h3>${esc(g.horizon)}</h3><span class="x">${g.target_date?`target ${esc(fmtDay(g.target_date))}${p.days_left!=null?` · <b>${p.days_left} days left</b>`:""}`:""}</span></div><div class="bd">
+      <div style="font-size:17px;font-weight:600">${esc(g.title)}</div>
+      <div class="meta" style="margin:4px 0 10px">${(g.categories||[]).map(c=>`<span class="chip">${esc(c)}</span>`).join(" ")} ${esc(g.keywords||"")}</div>
+      <div class="dev"><span>Last ${p.window_days} days, talking</span><span>${Math.round(p.talk_min)} min (${p.share_of_talk_pct}% of all talk)</span><span>On the Mac</span><span>${Math.round(p.work_min)} min (${p.share_of_work_pct}% of tracked work)</span></div>
+      <div style="display:flex;gap:3px;align-items:flex-end;height:40px;margin:10px 0">${days.slice(-30).map(([d,m])=>`<div title="${d}: ${Math.round(m)} min" style="flex:1;background:var(--gold);height:${Math.max(4,40*m/mx)}px;border-radius:3px"></div>`).join("") || `<span class="meta">No time logged against this goal yet.</span>`}</div>
+      ${p.open_commitments.length?`<div class="sec">Open commitments that serve it</div>${todoBlock(p.open_commitments)}`:""}
+      <div style="margin-top:8px"><button class="btn" onclick="api('/goals',{method:'POST',body:JSON.stringify({...${esc(JSON.stringify({id:g.id,title:g.title,horizon:g.horizon,categories:g.categories,keywords:g.keywords,target_date:g.target_date}))},status:'${g.status==="active"?"done":"active"}'})}).then(vGoals)">${g.status==="active"?"Mark achieved":"Reopen"}</button></div>
+    </div></div>`; }).join("") : `<div class="card"><div class="bd empty">No goals yet. Add 2–4 that matter this month.</div></div>`}</div>`;
+  bindTodos();
+}
+async function saveGoal() {
+  const title = $("#gt").value.trim(); if (!title) return toast("Give the goal a title");
+  await api("/goals", { method: "POST", body: JSON.stringify({ title, horizon: $("#gh").value, target_date: $("#gd").value || null, keywords: $("#gk").value, categories: [...$("#gc").selectedOptions].map(o=>o.value) }) });
+  vGoals();
+}
+
+// ---------- Memory (facts, dated) ----------
+let memShow = "pending";
+const PRI = { high: "🔴", med: "🟡", low: "⚪" };
+async function vMemory() {
+  const [ck, list] = await Promise.all([api("/memory/checkin").catch(() => []), memShow === "timeline" ? null : api("/facts?status=" + memShow)]);
+  const tabs = [["pending","Pending"],["confirmed","Confirmed"],["timeline","Timeline"],["history","History"]];
+  $("#main").innerHTML = pageTop("Memory", "What AIOS Ear knows about your life — with dates. Facts heard again get stronger; facts that change are replaced, not duplicated; things said once fade after 30 days.") + `
+  ${ck.length ? `<div class="card" style="margin-bottom:12px"><div class="hd"><h3>🧠 This week's check-in</h3><span class="x">${ck.length} quick question${ck.length>1?"s":""} · keeps your memory honest</span></div><div class="bd">${ck.map(q => `
+    <div class="todo" data-ck="${q.id}"><div class="tt">${esc(q.question)}<div class="meta">${q.fact ? `${esc(q.fact.category||"")} · heard ${q.fact.mentions||1}× · last ${esc(q.fact.last_seen||q.fact.day||"")}` : ""}</div>
+      <div class="ck-ed" style="display:none;margin-top:6px"><input placeholder="What's true now?" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"></div></div>
+      <button class="btn" style="padding:3px 10px" data-a="yes">Yes</button><button class="btn" style="padding:3px 10px" data-a="no">No</button><button class="btn" style="padding:3px 10px" data-a="changed">Changed…</button></div>`).join("")}</div></div>` : ""}
+  <div class="tabs">${tabs.map(([t, l]) => `<button class="tab ${t===memShow?"on":""}" onclick="memShow='${t}';vMemory()">${l}</button>`).join("")}</div>
+  ${memShow === "timeline" ? `<div id="memtl"><div class="card"><div class="bd"><span class="spin"></span></div></div></div>` : `
+  <div class="card" style="margin-bottom:12px"><div class="bd" style="display:flex;gap:8px"><input id="nf" placeholder="Add a fact yourself, e.g. 'Maya runs the company operations'" style="flex:1;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--panel)"><button class="btn pri" onclick="if($('#nf').value.trim())api('/facts',{method:'POST',body:JSON.stringify({text:$('#nf').value.trim()})}).then(vMemory)">Add</button></div></div>
+  <div class="card"><div class="bd">${list.length ? list.map(factRow).join("") : `<div class="empty">${memShow==="pending"?"Nothing waiting for review.":"None."}</div>`}</div></div>`}`;
+  document.querySelectorAll("[data-ck] [data-a]").forEach(b => b.onclick = async () => {
+    const row = b.closest("[data-ck]"), ed = row.querySelector(".ck-ed"), inp = ed.querySelector("input");
+    if (b.dataset.a === "changed" && ed.style.display === "none") { ed.style.display = ""; inp.focus(); return; }
+    if (b.dataset.a === "changed" && !inp.value.trim()) { inp.focus(); return; }
+    row.querySelectorAll("button").forEach(x => x.disabled = true);
+    try { await api("/memory/checkin/" + row.dataset.ck, { method: "POST", body: JSON.stringify({ answer: b.dataset.a, new_text: inp.value.trim() || undefined }) });
+      row.remove(); toast(b.dataset.a === "yes" ? "Confirmed" : b.dataset.a === "no" ? "Noted — no longer treated as true" : "Updated: the old version is kept as history"); refreshOverview(); }
+    catch (e) { toast("Couldn't save: " + e.message); row.querySelectorAll("button").forEach(x => x.disabled = false); }
+  });
+  if (memShow === "timeline") memTimeline();
+}
+function factRow(f) {
+  const hist = f.valid_to || f.status === "merged" || f.status === "expired";
+  const when = `since ${esc(f.valid_from || f.day || "")}${f.valid_to ? " · until " + esc(f.valid_to) : ""} · heard ${f.mentions || 1}×${f.last_seen && f.last_seen !== (f.valid_from || f.day) ? " · last " + esc(f.last_seen) : ""}`;
+  const tag = f.confirmed_by === "auto" ? `<span class="chip" title="Heard in 3+ conversations on different days">auto-confirmed</span>` : f.kind === "state" ? `<span class="chip grey" title="True now, may change">current state</span>` : "";
+  const why = f.valid_to && f.replaced_by_text ? `<div class="meta">→ replaced by “${esc(f.replaced_by_text)}”</div>` : f.status === "merged" ? `<div class="meta">merged into “${esc(f.replaced_by_text||"")}”</div>` : f.status === "expired" ? `<div class="meta">faded: said once, never repeated or confirmed</div>` : "";
+  return `<div class="todo" style="${hist?"opacity:.7":""}"><span class="chip grey" style="margin-top:2px">${esc(f.category||"")}</span><div class="tt"><span ${hist?"":`contenteditable="true"`} data-f="${f.id}" style="outline:none;${f.valid_to?"text-decoration:line-through":""}">${esc(f.text)}</span> ${tag}<div class="meta">${when}${f.conv_title?" · from “"+esc(f.conv_title)+"”":""}</div>${why}</div>
+    ${hist ? "" : `${f.status!=="confirmed"?`<button class="btn" style="padding:3px 9px" onclick="setFact(${f.id},'confirmed')">✓</button>`:""}${f.status!=="rejected"?`<button class="btn" style="padding:3px 9px" onclick="setFact(${f.id},'rejected')">✕</button>`:""}`}</div>`;
+}
+async function memTimeline() {
+  const tl = await api("/memory/timeline?days=21");
+  const byDay = {};
+  tl.observations.forEach(o => (byDay[o.day] = byDay[o.day] || { obs: [], ch: [] }).obs.push(o));
+  tl.changes.forEach(c => (byDay[c.day] = byDay[c.day] || { obs: [], ch: [] }).ch.push(c));
+  const days = Object.keys(byDay).sort().reverse();
+  $("#memtl").innerHTML = days.length ? days.map(d => `<div class="sec" style="margin-top:10px">${esc(fmtDay(d))}</div><div class="card"><div class="bd">
+    ${byDay[d].ch.map(c => `<div class="todo"><div class="tt">🔁 <s>${esc(c.old)}</s>${c.new ? ` → <b>${esc(c.new)}</b>` : " (no longer true)"}</div></div>`).join("")}
+    ${byDay[d].obs.map(o => `<div class="todo" ${o.conv_id ? `style="cursor:pointer" onclick="openConv('${esc(o.conv_id)}')"` : ""}><span class="meta" style="min-width:44px;font-variant-numeric:tabular-nums">${o.t ? esc(clk(o.t)) : ""}</span><div class="tt">${PRI[o.priority]||""} ${esc(o.text)}${(JSON.parse(o.people||"[]")).length ? `<div class="meta">${JSON.parse(o.people).map(esc).join(" · ")}</div>` : ""}</div></div>`).join("")}
+  </div></div>`).join("") : `<div class="card"><div class="bd"><div class="empty">No diary yet — it's written every night at 23:50 from the day's conversations.</div></div></div>`;
+}
+async function setFact(id, status) {
+  const el = document.querySelector(`[data-f="${id}"]`);
+  await api("/facts/" + id, { method: "POST", body: JSON.stringify({ status, text: el ? el.textContent.trim() : undefined }) });
+  refreshOverview(); vMemory();
+}
+
+// ---------- Brain map ----------
+async function vMap() {
+  $("#main").innerHTML = pageTop("Brain map", "People, projects and topics — linked by the conversations they share (last 60 days)") +
+    `<div class="card"><div class="bd" style="padding:0;position:relative"><canvas id="cv" style="width:100%;height:calc(100vh - 170px);display:block;cursor:grab"></canvas><div id="mapinfo" class="meta" style="position:absolute;left:14px;bottom:10px">drag nodes · click a node to open it</div></div></div>`;
+  const g = await api("/graph");
+  const cv = $("#cv"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr; const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
+  if (!g.nodes.length) { ctx.fillStyle = getComputedStyle(document.body).color; ctx.fillText("Not enough data yet.", 20, 30); return; }
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const col = { person: css("--me"), project: css("--gold"), topic: css("--faint") };
+  const N = g.nodes.map((n, i) => ({ ...n, x: W/2 + Math.cos(i) * W/3 * Math.random(), y: H/2 + Math.sin(i) * H/3 * Math.random(), vx: 0, vy: 0, r: 5 + Math.min(22, Math.sqrt(n.weight) * 2) }));
+  const idx = Object.fromEntries(N.map((n, i) => [n.id, i])); const E = g.edges.map(e => ({ a: N[idx[e.a]], b: N[idx[e.b]], w: e.w }));
+  let drag = null, frames = 0;
+  function step() {                       // stable force layout: capped forces and per-step movement
+    for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) {
+      const a = N[i], b = N[j]; let dx = a.x - b.x, dy = a.y - b.y; let d2 = dx*dx + dy*dy;
+      if (d2 < 1) { dx = Math.random() - .5; dy = Math.random() - .5; d2 = 1; }
+      const f = Math.min(8, 2600 / d2), d = Math.sqrt(d2);
+      a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f;
+    }
+    for (const e of E) { const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, d = Math.sqrt(dx*dx + dy*dy) || 1, f = (d - 110) * 0.02 * Math.min(3, e.w);
+      e.a.vx += dx / d * f; e.a.vy += dy / d * f; e.b.vx -= dx / d * f; e.b.vy -= dy / d * f; }
+    for (const n of N) { n.vx += (W/2 - n.x) * 0.01; n.vy += (H/2 - n.y) * 0.01;
+      const sp = Math.hypot(n.vx, n.vy); if (sp > 12) { n.vx *= 12 / sp; n.vy *= 12 / sp; }
+      if (n !== drag) { n.x += n.vx; n.y += n.vy; } n.vx *= 0.55; n.vy *= 0.55;
+      n.x = Math.max(24, Math.min(W - 24, n.x)); n.y = Math.max(24, Math.min(H - 24, n.y)); }
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H); ctx.lineWidth = 1;
+    for (const e of E) { ctx.strokeStyle = css("--line"); ctx.globalAlpha = Math.min(1, .25 + e.w * .15); ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y); ctx.lineTo(e.b.x, e.b.y); ctx.stroke(); }
+    ctx.globalAlpha = 1; ctx.font = "12px -apple-system";
+    for (const n of N) { ctx.fillStyle = col[n.kind]; ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, 7); ctx.fill(); ctx.fillStyle = css("--ink"); ctx.fillText(n.label, n.x + n.r + 3, n.y + 4); }
+  }
+  for (let i = 0; i < 350; i++) step();          // settle before the first paint (also works when rAF is throttled)
+  frames = 400; draw();
+  (function loop() { if (drag) step(); draw(); if (view === "map") requestAnimationFrame(loop); })();
+  const at = (ev) => { const r = cv.getBoundingClientRect(); const x = ev.clientX - r.left, y = ev.clientY - r.top; return N.find(n => (n.x-x)**2 + (n.y-y)**2 < (n.r+4)**2); };
+  let moved = false;
+  cv.onmousedown = ev => { drag = at(ev); moved = false; };
+  cv.onmousemove = ev => { if (!drag) { const n = at(ev); $("#mapinfo").textContent = n ? `${n.label} · ${n.kind} · ${n.convs.length} conversations` : "drag nodes · click a node to open it"; return; } const r = cv.getBoundingClientRect(); drag.x = ev.clientX - r.left; drag.y = ev.clientY - r.top; moved = true; frames = 300; };
+  cv.onmouseup = () => { if (drag && !moved) { if (drag.kind === "person") openPerson(drag.label); else if (drag.convs.length) openConv(drag.convs[0]); } drag = null; };
+}
+
+// ---------- login ----------
+function renderLogin(msg) {
+  $("#root").innerHTML = `<div class="card login"><div class="brand" style="padding:0 0 10px"><div class="logo">E</div><div><b>AIOS Ear</b><small>private memory</small></div></div>
+    <p style="color:var(--mut)">${esc(msg || "Enter a device token to open your captures. The laptop app signs in automatically.")}</p>
+    <form onsubmit="event.preventDefault();try{localStorage.setItem(K,this.t.value.trim())}catch(e){};window.__tok=this.t.value.trim();boot()"><input name="t" placeholder="ear_…" autocomplete="off"><button class="btn pri" style="width:100%">Open</button></form>
+    <p style="color:var(--faint);font-size:12.5px">Get one on the home server Mac: <code>ear-admin token create browser</code></p></div>`;
+}
+async function boot() {
+  if (!token()) return renderLogin();
+  shell(); await refreshOverview(); render();
+  setInterval(async () => { await refreshOverview(); if (view === "today" && !$("#drawer").classList.contains("on")) render(); if (view === "status") vStatus(); }, 30000);
+}
+boot();
+
+
+// ---------- Rewind: every device + conversations on one timeline ----------
+const RW_DEV = { laptop: "💻 laptop", studio: "🖥 home server Mac", phone: "📱 Android", iphone: "📱 iPhone" };
+const RW_CAT = { meetings:"#6C8CD5", messaging:"#4FA3A5", email:"#8C7AD9", "media-background":"#D9735B", "aios-build":"#5B8F5B",
+  "job-search":"#C9A227", venture-a:"#B35FA8", "company-admin":"#3F7CB8", "company-teaching":"#2E6FA0", "company-mentor-coordination":"#5A93C9",
+  "lms-build":"#7C9A3D", personal:"#A07850", family:"#C28B5A", media:"#D9735B", dictation:"#9A9A9A" };
+const rwColor = k => RW_CAT[k] || `hsl(${[...String(k||"x")].reduce((a,c)=>a+c.charCodeAt(0),0)%360} 45% 55%)`;
+let RW = { day: null, ts: null, d: null, lo: 0, hi: 1, frames: [] };
+const rwISO = t => new Date(t).toLocaleDateString("en-CA");
+async function rwImg(el, sid) {
+  try { const r = await fetch(API + "/screen/" + sid + "/image", { headers: { Authorization: "Bearer " + token() } });
+        if (r.ok) el.src = URL.createObjectURL(await r.blob()); else el.replaceWith(Object.assign(document.createElement("div"), { className: "empty", textContent: "No screenshot (private, or older than 30 days)" })); } catch (e) {}
+}
+async function vRewind() {
+  const m = $("#main");
+  RW.day = RW.day || rwISO(Date.now());
+  const d = await api("/rewind/day/" + RW.day); RW.d = d;
+  const times = [];
+  d.frames.forEach(f => times.push(f.ts, f.end_ts || f.ts + 60));
+  Object.values(d.lanes).forEach(L => L.forEach(a => times.push(a.start, a.end)));
+  d.conversations.forEach(c => times.push(c.t0, c.t1));
+  (d.media || []).forEach(r => times.push(r.start, r.end));
+  const shift = n => { const x = new Date(RW.day + "T12:00:00"); x.setDate(x.getDate() + n); RW.day = rwISO(x); RW.ts = null; vRewind(); };
+  const head = `<div class="rw-head"><button class="btn" id="rwp">‹</button><b style="font-size:17px">${esc(fmtDay(RW.day))}</b><button class="btn" id="rwn">›</button>
+    <input id="rwq" placeholder="Search everything you saw or said…" style="flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel)"></div><div id="rwres"></div>`;
+  if (!times.length) {
+    m.innerHTML = head + `<div class="card"><div class="bd empty">Nothing recorded on this day yet. Screens appear once AIOS Ear 1.4+ runs on a Mac (Screen memory ✓ in its menu); app usage from the phones appears once enabled there.</div></div>`;
+    rwBind(shift); return;
+  }
+  RW.lo = Math.floor(Math.min(...times) / 3600) * 3600; RW.hi = Math.ceil(Math.max(...times) / 3600) * 3600;
+  const pct = t => ((t - RW.lo) / (RW.hi - RW.lo) * 100).toFixed(3) + "%";
+  const wid = (a, b) => (Math.max(b - a, 30) / (RW.hi - RW.lo) * 100).toFixed(3) + "%";
+  const blk = (a, b, color, tip) => `<div class="rw-blk" style="left:${pct(a)};width:${wid(a, b)};background:${color}" title="${esc(tip)}"></div>`;
+  const devs = [...new Set([...Object.keys(d.lanes), ...d.frames.map(f => f.device)])].sort((a, b) => Object.keys(RW_DEV).indexOf(a) - Object.keys(RW_DEV).indexOf(b));
+  const lanes = devs.map(dv => {
+    const spans = (d.lanes[dv] || []).map(a => blk(a.start, a.end, rwColor(a.kind === "media" ? "media" : a.category), `${a.app} — ${a.title || a.detail || ""} (${a.category || a.kind || ""})`)).join("");
+    const shots = d.frames.filter(f => f.device === dv && !(d.lanes[dv] || []).length).map(f => blk(f.ts, f.end_ts || f.ts + 60, rwColor(f.category || f.app), `${f.app} — ${f.title || ""}`)).join("");
+    return `<div class="rw-lane"><div class="nm">${esc(RW_DEV[dv] || dv)}</div><div class="rw-track" data-trk>${spans}${shots}</div></div>`;
+  }).join("");
+  const mlane = (d.media || []).length ? `<div class="rw-lane"><div class="nm">🎬 Watched</div><div class="rw-track" data-trk>${d.media.map(r => blk(r.start, r.end, rwColor("media-background"), `${r.title || r.kind}${r.genre ? " · " + r.genre : ""} · ${Math.round(r.minutes)} min${(r.topics || []).length ? " · " + r.topics.join(", ") : ""}`)).join("")}</div></div>` : "";
+  const talk = mlane + `<div class="rw-lane"><div class="nm">🗣 Talk</div><div class="rw-track" data-trk>${d.conversations.map(c => `<div class="rw-blk" data-conv="${esc(c.id)}" style="left:${pct(c.t0)};width:${wid(c.t0, c.t1)};background:${rwColor(c.category)};cursor:pointer" title="${esc((c.title || "conversation") + " · " + (c.category || ""))}"></div>`).join("")}</div></div>`;
+  const hrs = []; for (let t = RW.lo; t <= RW.hi; t += 3600) hrs.push(`<span style="left:${pct(t)}">${new Date(t * 1000).getHours()}:00</span>`);
+  m.innerHTML = head + `<div class="rw-tl" id="rwtl">${lanes}${talk}<div class="rw-hours"><div></div><div class="h">${hrs.join("")}</div></div><div class="rw-cur" id="rwcur" style="display:none"></div></div>
+    <div class="meta" style="margin-top:6px">Click the timeline, then ← / → to step minute by minute. Screenshots are kept 30 days; the text and timeline stay.</div>
+    <div id="rwmom"></div>`;
+  RW.frames = d.frames.map(f => f.ts).sort((a, b) => a - b);
+  rwBind(shift);
+  document.querySelectorAll("[data-trk]").forEach(tr => tr.onclick = e => {
+    const c = e.target.closest("[data-conv]"); if (c) { openConv(c.dataset.conv); return; }
+    const r = tr.getBoundingClientRect(); rwMoment(RW.lo + (e.clientX - r.left) / r.width * (RW.hi - RW.lo));
+  });
+  rwMoment(RW.ts || (RW.frames.length ? RW.frames[RW.frames.length - 1] : RW.hi - 60));
+}
+function rwBind(shift) {
+  $("#rwp").onclick = () => shift(-1); $("#rwn").onclick = () => shift(1);
+  const q = $("#rwq"); q.onkeydown = async e => {
+    if (e.key !== "Enter" || !q.value.trim()) return;
+    const hits = await api("/rewind/search?q=" + encodeURIComponent(q.value.trim()));
+    $("#rwres").innerHTML = `<div class="card" style="margin-bottom:12px"><div class="bd">${hits.length ? hits.map(h => `<div class="todo" style="cursor:pointer" data-ts="${h.ts}"><span class="meta" style="width:118px">${esc(new Date(h.ts * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }))}</span><div class="tt">${h.kind === "screen" ? "🖥 " + esc(h.app || "") : "🗣 said"} <span class="meta">${esc(h.title || "")}</span><div>${esc(h.hit || "").replace(/\[(.*?)\]/g, "<b>$1</b>")}</div></div></div>`).join("") : `<div class="empty">No matches.</div>`}</div></div>`;
+    document.querySelectorAll("#rwres [data-ts]").forEach(el => el.onclick = () => { const t = +el.dataset.ts; RW.day = rwISO(t * 1000); RW.ts = t; vRewind(); });
+  };
+}
+async function rwMoment(ts) {
+  RW.ts = ts;
+  const cur = $("#rwcur"), tl = $("#rwtl");
+  if (cur && tl) { const tr = tl.querySelector("[data-trk]").getBoundingClientRect(), base = tl.getBoundingClientRect();
+    cur.style.display = ""; cur.style.left = (tr.left - base.left + (ts - RW.lo) / (RW.hi - RW.lo) * tr.width) + "px"; }
+  const mo = await api("/rewind/moment?ts=" + ts); if (RW.ts !== ts) return;
+  const shots = Object.entries(mo.screens).map(([dv, f]) => `<div class="rw-shot">${f.has_img ? `<img data-sid="${f.id}" alt="">` : ""}<div class="cap"><b>${esc(RW_DEV[dv] || dv)}</b> · ${esc(f.app || "")} — ${esc(f.title || "")}${f.url ? ` · <span style="word-break:break-all">${esc(f.url.slice(0, 90))}</span>` : ""}</div></div>`).join("");
+  const apps = mo.apps.filter(a => !mo.screens[a.device]).map(a => `<div class="meta">${esc(RW_DEV[a.device] || a.device)}: ${esc(a.app)} ${esc(a.title || a.detail || "")}</div>`).join("");
+  $("#rwmom").innerHTML = `<div class="sec" style="margin-top:14px">${esc(new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))}</div>
+    <div class="rw-moment"><div>${shots || `<div class="card"><div class="bd empty">No screen captured at this moment.</div></div>`}${apps}</div>
+    <div class="card"><div class="hd"><h3>What was being said</h3><span class="x">±90 s</span></div><div class="bd rw-said">${mo.said.length ? mo.said.map(l => `<div class="ln"><span class="meta">${esc(new Date(l.t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }))}</span> <b>${esc(l.speaker)}</b>: ${esc(l.text)}</div>`).join("") : `<div class="empty">Nothing recorded.</div>`}</div></div></div>`;
+  document.querySelectorAll("#rwmom img[data-sid]").forEach(im => rwImg(im, im.dataset.sid));
+}
+document.addEventListener("keydown", e => {
+  if (view !== "rewind" || !RW.frames.length || ["INPUT", "TEXTAREA"].includes((document.activeElement || {}).tagName)) return;
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  e.preventDefault();
+  const t = e.key === "ArrowRight" ? (RW.frames.find(x => x > RW.ts + 1) ?? RW.ts + 60) : ([...RW.frames].reverse().find(x => x < RW.ts - 1) ?? RW.ts - 60);
+  rwMoment(t);
+});
+// ---------- self-update: an open window picks up a new version of this page on its own ----------
+(() => {
+  const verUrl = (location.pathname.startsWith("/ear/") ? "/ear" : "") + "/v1/app/ui-version";
+  let mine = null;
+  const check = async () => {
+    try {
+      const v = (await (await fetch(verUrl, { cache: "no-store" })).json()).v;
+      if (mine === null) { mine = v; return; }
+      if (v === mine) return;
+      const busy = document.activeElement && ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName) || document.querySelector(".line-ed");
+      if (!busy) { location.reload(); return; }
+      if (!document.getElementById("upd-banner")) {
+        const b = document.createElement("div"); b.id = "upd-banner";
+        b.style.cssText = "position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9999;padding:8px 14px;border-radius:10px;background:var(--gold,#c8a03c);color:#000;font-size:14px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.25)";
+        b.textContent = "AIOS Ear was updated — click to reload"; b.onclick = () => location.reload(); document.body.appendChild(b);
+      }
+    } catch (e) {}
+  };
+  check(); setInterval(check, 60000);
+})();
+</script>
+</body>
+</html>

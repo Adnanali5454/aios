@@ -1,0 +1,10 @@
+Me: Morning everyone, quick check-in before the batch starts.
+Maya: The October timetable is ready, I just need the mentor list from you.
+Me: I'll send you the mentor list by 4 pm today.
+Alex: Two learners asked about certificates again. Can we get them an answer this week?
+Me: Alex, can you draft the reply and I'll review it tomorrow morning?
+Alex: Sure, I'll have it ready by tonight.
+Maya: Also the attendance sheet is not syncing since Friday.
+Me: Okay, I'll check the sync job after lunch. If it's the token, I'll rotate it.
+Jordan: I can cover the 6 pm session if needed.
+Me: Thanks Jordan, yes please take the 6 pm one on Wednesday.

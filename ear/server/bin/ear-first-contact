@@ -1,0 +1,20 @@
+#!/bin/zsh
+# One-shot: tell the user on Telegram when the phone's first heartbeat and first upload arrive (gives up after 6 h).
+HERE="${0:A:h}/.."
+cd "$HERE" && exec "$HERE/.venv/bin/python" - "$@" <<'PY'
+import time
+from ear import alerts, db
+dev, t_end, hb_done, up_done = "phone", time.time() + 6 * 3600, False, False
+while time.time() < t_end and not (hb_done and up_done):
+    try:
+        with db.conn() as c:
+            hb = c.execute("SELECT state, battery, app_version FROM heartbeats WHERE device_id=? ORDER BY id DESC LIMIT 1", (dev,)).fetchone()
+            up = c.execute("SELECT id, source, status FROM chunks WHERE device_id=? ORDER BY received_at LIMIT 1", (dev,)).fetchone()
+        if hb and not hb_done:
+            hb_done = alerts.telegram(f"✅ Phone connected: first heartbeat from {dev} — state {hb['state']}, battery {hb['battery']}%, app {hb['app_version']}.")
+        if up and not up_done:
+            up_done = alerts.telegram(f"✅ First upload received from {dev} ({up['source']}). You'll see it in the next hourly digest once transcribed.")
+    except Exception as e:
+        alerts.log("WARN", "first-contact watcher", err=str(e))
+    time.sleep(20)
+PY

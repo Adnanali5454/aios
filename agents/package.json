@@ -1,0 +1,14 @@
+{
+  "name": "@aios/agents",
+  "version": "1.0.0",
+  "private": true,
+  "description": "File-based agents (identity, behavior, knowledge, memory, config) on top of @aios/router.",
+  "license": "MIT",
+  "author": "Syed Ali Adnan",
+  "type": "module",
+  "scripts": {
+    "agent": "tsx src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}

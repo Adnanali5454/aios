@@ -1,0 +1,5 @@
+[
+  { "name": "agent-schedules", "url": "http://127.0.0.1:3000/api/cron/agent-schedules", "everyMinutes": 1, "timeoutSeconds": 60 },
+  { "name": "ear-hourly-digest", "url": "http://127.0.0.1:3000/api/cron/digest?kind=hourly", "everyMinutes": 60 },
+  { "name": "weekly-review", "url": "http://127.0.0.1:3000/api/cron/weekly-review", "everyMinutes": 1440, "days": [0] }
+]

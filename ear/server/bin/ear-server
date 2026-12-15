@@ -1,0 +1,4 @@
+#!/bin/zsh
+# AIOS Ear: server
+HERE="${0:A:h}/.."
+cd "$HERE" && exec "$HERE/.venv/bin/python" -m ear.server "$@"

@@ -1,0 +1,31 @@
+{
+  "name": "@aios/router",
+  "version": "1.0.0",
+  "description": "Local-first LLM router: Ollama for everyday work, Claude as fallback, per-task routing rules, cost telemetry and a tool-using agent loop.",
+  "license": "MIT",
+  "author": "Syed Ali Adnan",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "sql"
+  ],
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/index.js && tsc -p tsconfig.json --emitDeclarationOnly",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.78.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0",
+    "esbuild": "^0.25.0"
+  }
+}

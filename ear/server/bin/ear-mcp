@@ -1,0 +1,4 @@
+#!/bin/zsh
+# AIOS Ear MCP connector (streamable HTTP on 127.0.0.1:8831/mcp; tailnet via tailscale serve /ear-mcp)
+HERE="${0:A:h}/.."
+cd "$HERE" && exec "$HERE/.venv/bin/python" -m ear.mcp_server "$@"

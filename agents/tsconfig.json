@@ -1,0 +1,5 @@
+{
+  "extends": "../router/tsconfig.json",
+  "compilerOptions": { "rootDir": "..", "noEmit": true, "types": ["node"] },
+  "include": ["src", "tests", "../router/src"]
+}

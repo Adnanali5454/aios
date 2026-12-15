@@ -1,0 +1,13 @@
+#!/bin/zsh
+# Unlock + mount the AES-256 Capture-Private sparsebundle using the key in the login Keychain.
+# Runs at login (LaunchAgent) so it works with headless auto-login. Idempotent.
+IMG=/Volumes/Vault/Capture-Private.sparsebundle
+MNT=/Volumes/Capture-Private
+LOG=~/ai/autostart/logs/aios-ear-mount.log
+for i in {1..60}; do [[ -d $IMG ]] && break; sleep 5; done   # wait for the Vault drive
+if [[ ! -d $IMG ]]; then echo "$(date) Vault image missing" >> $LOG; exit 1; fi
+if mount | grep -q " on $MNT "; then exit 0; fi
+security find-generic-password -a owner -s aios-ear-capture-private -w | tr -d '\n' | \
+  hdiutil attach -stdinpass -nobrowse -owners on "$IMG" >> $LOG 2>&1
+[[ -L /Volumes/Vault/Capture-Private ]] || ln -sfn $MNT /Volumes/Vault/Capture-Private
+mount | grep -q " on $MNT " && echo "$(date) mounted" >> $LOG
