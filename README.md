@@ -40,6 +40,7 @@
 - [Security and privacy model](#security-and-privacy-model)
 - [Testing](#testing)
 - [Project layout](#project-layout)
+- [Known limits](#known-limits)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
 - [License and credit](#license-and-credit)
@@ -351,6 +352,18 @@ aios/
 │   └── intel/     extraction test CLI and a synthetic sample transcript
 └── docs/          ARCHITECTURE, LOCAL_LLMS, OBSIDIAN, CONTROL_PANEL
 ```
+
+## Known limits
+
+Being upfront saves you time:
+
+- **Mac first.** The always-on setup is built and tested on macOS 14+ with Apple Silicon. Linux server support is on the roadmap.
+- **Local models need memory.** 32 GB+ of unified memory is recommended for the larger models; the small `qwen2.5:3b` runs on less.
+- **AIOS Ear records audio.** Only record people who know and agree. Recording laws differ by country and state, and following them is your job.
+- **No one-command installer yet.** Setup is a few manual steps (see Quick start).
+- **Cloud fallback is optional.** Without an Anthropic key, tasks that fail locally simply fail.
+
+If something here blocks you, [open an issue](https://github.com/Adnanali5454/aios/issues). Real feedback decides what gets built next.
 
 ## Roadmap
 
