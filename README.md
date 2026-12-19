@@ -23,8 +23,64 @@
 
 ---
 
+## See it in action
+
+<p align="center">
+  <img src="docs/assets/hero.png" alt="AIOS hero" width="100%">
+</p>
+
+### Demo video
+
+<p align="center">
+  <a href="docs/assets/demo.mp4"><img src="docs/assets/demo.gif" alt="AIOS demo: agents, an agent run with tools, the LLM router, the scheduler and the tests in a terminal" width="88%"></a>
+  <br><sub>Screen recording (26 s). Click for the full-quality MP4. Real command output from the repo: listing agents, running one, routing a call, firing scheduled jobs and running the tests.</sub>
+</p>
+
+### Animated walkthrough
+
+<p align="center">
+  <a href="docs/assets/walkthrough.mp4"><img src="docs/assets/walkthrough.gif" alt="AIOS animated walkthrough" width="88%"></a>
+  <br><sub>Feature walkthrough. Click for the MP4.</sub>
+</p>
+
+### Screenshots
+
+<table>
+<tr><td width="50%"><a href="docs/assets/aios-01-agents.png"><img src="docs/assets/aios-01-agents.png" alt="File-based agents"></a><br><b>File-based agents</b><br><sub>An agent is a folder of Markdown plus one config.json.</sub></td><td width="50%"><a href="docs/assets/aios-02-agent-run.png"><img src="docs/assets/aios-02-agent-run.png" alt="Running an agent"></a><br><b>Running an agent</b><br><sub>Tool allowlist enforced on every call; memory persists in memory.md.</sub></td></tr>
+<tr><td width="50%"><a href="docs/assets/aios-03-router.png"><img src="docs/assets/aios-03-router.png" alt="The LLM router"></a><br><b>The LLM router</b><br><sub>One callLLM() for every model: routing decision, usage and cost returned.</sub></td><td width="50%"><a href="docs/assets/aios-04-scheduler.png"><img src="docs/assets/aios-04-scheduler.png" alt="Scheduler"></a><br><b>Scheduler</b><br><sub>Fires only due jobs; the last-run time is recorded before the call.</sub></td></tr>
+<tr><td width="50%"><a href="docs/assets/aios-05-tests.png"><img src="docs/assets/aios-05-tests.png" alt="Tests"></a><br><b>Tests</b><br><sub>Router, agents and scheduler suites passing.</sub></td><td></td></tr>
+</table>
+
+### How it works
+
+A request names a task profile, not a model. The router picks local Ollama or Claude, falls back on error, prices the call and logs it; agents sit on top and the scheduler keeps everything running.
+
+```mermaid
+sequenceDiagram
+  participant U as You / scheduler
+  participant A as Agent runner
+  participant R as LLM router
+  participant L as Local Ollama
+  participant C as Claude (fallback)
+  U->>A: run chief-of-staff "Plan my week"
+  A->>R: callLLM(task profile, tools allowlist)
+  R->>L: route by profile
+  alt local fails
+    R->>C: fall back (logged)
+  end
+  L-->>R: tool call: log_entry, remember
+  R-->>A: tool_use
+  A->>A: enforce allowlist, run tool, append memory.md
+  A->>R: tool results
+  R-->>A: final answer + cost
+  A-->>U: answer
+```
+
+<sub>All media above was captured from a local run against seeded dummy data (fake names, `example.com` addresses). AIOS needs a local model server, so the recording uses a small local Ollama-compatible mock with canned replies; everything else (CLI, router, scheduler, tests) is the real code. The 'second brain' capture app (ear/) needs a phone and microphone and is not shown.</sub>
+
 ## Table of contents
 
+- [See it in action](#see-it-in-action)
 - [Why AIOS](#why-aios)
 - [What is inside](#what-is-inside)
 - [Architecture](#architecture)
@@ -150,7 +206,7 @@ import { callLLM, MemoryStore, setRouterStore } from "@aios/router"
 setRouterStore(new MemoryStore())        // or createPostgresStore(pool) for persistent rules and logs
 
 const res = await callLLM({
-  task: "fast-extract",                  // a task profile, not a model name
+  task: "fast-extraction",                // a task profile, not a model name
   callerId: "inbox-triage",
   messages: [{ role: "user", content: "Label this email: ..." }],
 })
