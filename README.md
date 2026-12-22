@@ -172,6 +172,8 @@ The full diagram, the design rules and the event bus contract are in [docs/ARCHI
 
 ## Quick start
 
+New to this? Follow the [step-by-step guide](docs/STEP_BY_STEP.md). It starts from an empty computer.
+
 **Requirements:** macOS 14+ on Apple Silicon (any always-on Mac works; 32 GB+ unified memory recommended for the larger
 local models), Node.js 22+, Python 3.11+, [Ollama](https://ollama.com), and optionally [Tailscale](https://tailscale.com),
 Docker and an Anthropic API key for cloud fallback.
