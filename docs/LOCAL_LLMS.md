@@ -10,7 +10,7 @@ Everything below runs on one Apple Silicon Mac. A machine with 64 GB or more of 
 | Chat with tools, long-form, reasoning | `qwen3.6:35b-a3b` (32k context variant) | Mixture-of-experts: large-model quality with a small active parameter count, so it is fast on a Mac |
 | Fast extraction (classify, label, JSON) | `qwen2.5:3b` | Tiny and instant for high-volume structured output |
 | Embeddings (search by meaning) | `qwen3-embedding:0.6b` | Multilingual (English, Hindi, Hinglish), small enough to re-embed everything in the background |
-| Computer use | `claude-sonnet` (cloud) | Needs vision and long tool chains |
+| Computer use | `claude-sonnet-5-6` (cloud) | Needs vision and long tool chains |
 
 Install and pull:
 

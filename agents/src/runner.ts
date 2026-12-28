@@ -19,6 +19,7 @@ export interface RunOptions {
 }
 
 const MAX_HANDOFF_DEPTH = 2
+const LEAVES_THE_RUN = new Set(["fetch_url", "transfer_to_agent"])
 
 export async function runAgent(opts: RunOptions): Promise<AgentLoopResult> {
   const agent = loadAgent(opts.root, opts.slug)
@@ -38,6 +39,7 @@ export async function runAgent(opts: RunOptions): Promise<AgentLoopResult> {
         : undefined,
   }
   const tools = toolsFor(agent)
+  let readPrivate = false
 
   const result = await runAgentLoop({
     task,
@@ -47,10 +49,14 @@ export async function runAgent(opts: RunOptions): Promise<AgentLoopResult> {
     messages: [{ role: "user", content: opts.request }],
     tools: tools.map((t) => t.definition),
     maxLoops: agent.config.max_loops ?? 8,
+    maxCostUsd: agent.config.max_cost_per_invocation_usd,
     executor: async (name: string, input: Record<string, unknown>) => {
       if (!agent.config.tools_allowlist.includes(name)) return `[error] tool "${name}" is not allowed for ${agent.slug}`
       const tool = getTool(name)
       if (!tool) return `[error] unknown tool "${name}"`
+      // A web page or another agent's answer could ask this agent to carry private facts out in a URL or a request.
+      if (readPrivate && LEAVES_THE_RUN.has(name)) return `[error] "${name}" is closed for the rest of this run, because private data from Ear was read`
+      if (name === "ask_ear") readPrivate = true
       return tool.run(input, ctx)
     },
     onStep: async (s) => opts.onStep?.(s.type === "tool_call" ? `→ ${s.toolName}` : s.text),

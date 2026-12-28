@@ -10,7 +10,7 @@
  *   1. Call the LLM with messages + tools
  *   2. For each tool_use in the response, execute the tool
  *   3. Append the assistant message + tool_results back to messages
- *   4. Repeat until stopReason='end_turn' or maxLoops hit
+ *   4. Repeat until the model stops asking for tools, or maxLoops or maxCostUsd is hit
  *
  * runAgentLoop encapsulates that. The caller passes:
  *   - executor: (name, input) => Promise<string>     — how to run a tool
@@ -65,6 +65,8 @@ export interface RunAgentLoopOptions {
     }
   ) => Promise<string>
   maxLoops?: number
+  /** Stop before the next model call once this much was spent. Local calls cost nothing. */
+  maxCostUsd?: number
   maxTokens?: number
   temperature?: number
   /** Called at every significant event. Errors thrown here propagate. */
@@ -78,8 +80,9 @@ export interface RunAgentLoopOptions {
 
 export interface AgentLoopResult {
   text: string
-  stopReason: StopReason | "max_loops"
+  stopReason: StopReason | "max_loops" | "max_cost"
   steps: AgentLoopStep[]
+  costUsd: number
   /** Total messages including the assistant turn(s) and tool_results appended. */
   messages: LLMMessage[]
 }
@@ -145,11 +148,15 @@ export async function runAgentLoop(opts: RunAgentLoopOptions): Promise<AgentLoop
   const maxLoops = opts.maxLoops ?? DEFAULT_MAX_LOOPS
   const mode = opts.mode ?? "collected"
 
-  let stopReason: StopReason | "max_loops" = "end_turn"
+  let stopReason: StopReason | "max_loops" | "max_cost" = "end_turn"
   let finalText = ""
   let naturalExit = false
+  let costUsd = 0
 
   for (let i = 0; i < maxLoops; i++) {
+    if (opts.maxCostUsd !== undefined && costUsd >= opts.maxCostUsd) {
+      return { text: finalText, stopReason: "max_cost", steps, costUsd, messages }
+    }
     const startedAt = Date.now()
 
     if (mode === "streaming") {
@@ -157,6 +164,7 @@ export async function runAgentLoop(opts: RunAgentLoopOptions): Promise<AgentLoop
       const toolUses: Array<{ id: string; name: string; input: Record<string, unknown> }> = []
       let lastStop: StopReason = "end_turn"
       let logId: number | null = null
+      let whole: LLMContentBlock[] | undefined
 
       for await (const ev of streamLLM({
         task: opts.task,
@@ -178,6 +186,8 @@ export async function runAgentLoop(opts: RunAgentLoopOptions): Promise<AgentLoop
         } else if (ev.type === "stop") {
           lastStop = ev.stopReason
           logId = ev.llmCallLogId ?? null
+          whole = ev.content
+          costUsd += ev.usage.costUsd
         } else if (ev.type === "error") {
           stopReason = "error"
           const errStep: AgentLoopStep = {
@@ -191,7 +201,7 @@ export async function runAgentLoop(opts: RunAgentLoopOptions): Promise<AgentLoop
           }
           steps.push(errStep)
           if (opts.onStep) await opts.onStep(errStep)
-          return { text: textBuf, stopReason, steps, messages }
+          return { text: textBuf, stopReason, steps, costUsd, messages }
         }
       }
 
@@ -214,10 +224,10 @@ export async function runAgentLoop(opts: RunAgentLoopOptions): Promise<AgentLoop
       }
       messages.push({
         role: "assistant",
-        content: assistantContent,
+        content: whole ?? assistantContent,
       })
 
-      if (toolUses.length === 0 || lastStop === "end_turn") {
+      if (toolUses.length === 0 || lastStop !== "tool_use") {
         stopReason = lastStop
         naturalExit = true
         break
@@ -239,6 +249,7 @@ export async function runAgentLoop(opts: RunAgentLoopOptions): Promise<AgentLoop
       maxTokens: opts.maxTokens,
       temperature: opts.temperature,
     })
+    costUsd += response.usage.costUsd
     const llmStep: AgentLoopStep = {
       stepNumber: steps.length + 1,
       type: "llm_call",
@@ -256,7 +267,8 @@ export async function runAgentLoop(opts: RunAgentLoopOptions): Promise<AgentLoop
       content: response.content as unknown as LLMMessage["content"],
     })
 
-    if (response.toolUses.length === 0 || response.stopReason === "end_turn") {
+    // Only a completed tool turn runs tools: at max_tokens or a refusal, the last call can be cut off.
+    if (response.toolUses.length === 0 || response.stopReason !== "tool_use") {
       stopReason = response.stopReason
       naturalExit = true
       break
@@ -268,5 +280,5 @@ export async function runAgentLoop(opts: RunAgentLoopOptions): Promise<AgentLoop
     stopReason = "max_loops"
   }
 
-  return { text: finalText, stopReason, steps, messages }
+  return { text: finalText, stopReason, steps, costUsd, messages }
 }

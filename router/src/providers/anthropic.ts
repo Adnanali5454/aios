@@ -30,6 +30,33 @@ function client(): Anthropic {
   return _client
 }
 
+/** Models up to 4.6 take a temperature and think only when asked. Later ones reject sampling settings and always think. */
+function isOlderModel(model: string): boolean {
+  return /^claude-(3|(opus|sonnet|haiku)-4-[0-6](-|$)|(opus|sonnet)-4-\d{8})/.test(model)
+}
+
+/** Thinking counts toward max_tokens, so a caller's limit for the answer gets room for it on top. */
+const THINKING_ROOM = 8_000
+
+function limits(opts: LLMCallOptions, model: string): { max_tokens: number; temperature?: number } {
+  const answer = opts.maxTokens ?? 4096
+  return isOlderModel(model) ? { max_tokens: answer, temperature: opts.temperature } : { max_tokens: answer + THINKING_ROOM }
+}
+
+const REFUSED = "Claude declined this request (safety check), so there is no answer."
+
+/** The blocks to send back on the next turn: text, tool calls, and thinking exactly as it came (even when it looks empty). */
+function toContent(blocks: Anthropic.ContentBlock[]): LLMContentBlock[] {
+  const out: LLMContentBlock[] = []
+  for (const b of blocks) {
+    if (b.type === "text") out.push({ type: "text", text: b.text })
+    else if (b.type === "tool_use") out.push({ type: "tool_use", id: b.id, name: b.name, input: b.input as Record<string, unknown> })
+    else if (b.type === "thinking") out.push({ type: "thinking", thinking: b.thinking, signature: b.signature })
+    else if (b.type === "redacted_thinking") out.push({ type: "redacted_thinking", data: b.data })
+  }
+  return out
+}
+
 function mapStopReason(raw: string | null | undefined): StopReason {
   switch (raw) {
     case "end_turn":
@@ -40,6 +67,8 @@ function mapStopReason(raw: string | null | undefined): StopReason {
       return "max_tokens"
     case "stop_sequence":
       return "stop_sequence"
+    case "refusal":
+      return "refusal"
     default:
       return "end_turn"
   }
@@ -76,34 +105,24 @@ export async function anthropicCall(
   const started = Date.now()
   const response = await client().messages.create({
     model: routing.model,
-    max_tokens: opts.maxTokens ?? 4096,
-    temperature: opts.temperature,
+    ...limits(opts, routing.model),
     system: opts.system,
     messages: toAnthropicMessages(opts),
     tools: toAnthropicTools(opts),
   })
 
-  const content: LLMContentBlock[] = response.content.map((b) => {
-    if (b.type === "text") return { type: "text", text: b.text }
-    if (b.type === "tool_use") {
-      return {
-        type: "tool_use",
-        id: b.id,
-        name: b.name,
-        input: b.input as Record<string, unknown>,
-      }
-    }
-    return { type: "text", text: "" }
-  })
+  const content = toContent(response.content)
 
   const toolUses: LLMToolUse[] = response.content
     .filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use")
     .map((b) => ({ id: b.id, name: b.name, input: b.input as Record<string, unknown> }))
 
-  const text = content
+  const stopReason = mapStopReason(response.stop_reason)
+  const answer = content
     .filter((b): b is { type: "text"; text: string } => b.type === "text")
     .map((b) => b.text)
     .join("")
+  const text = answer || (stopReason === "refusal" ? REFUSED : "")
 
   const promptTokens = response.usage.input_tokens
   const completionTokens = response.usage.output_tokens
@@ -113,7 +132,7 @@ export async function anthropicCall(
   return {
     content,
     toolUses,
-    stopReason: mapStopReason(response.stop_reason),
+    stopReason,
     text,
     routing: { provider: "anthropic", model: routing.model, reason: routing.reason },
     usage: { promptTokens, completionTokens, costUsd, latencyMs },
@@ -128,8 +147,7 @@ export async function* anthropicStream(
   const started = Date.now()
   const stream = client().messages.stream({
     model: routing.model,
-    max_tokens: opts.maxTokens ?? 4096,
-    temperature: opts.temperature,
+    ...limits(opts, routing.model),
     system: opts.system,
     messages: toAnthropicMessages(opts),
     tools: toAnthropicTools(opts),
@@ -160,10 +178,15 @@ export async function* anthropicStream(
       yield { type: "tool_use_complete", id: tu.id, name: tu.name, input: tu.input }
     }
 
-    const text = final.content
+    const stopReason = mapStopReason(final.stop_reason)
+    let text = final.content
       .filter((b): b is Anthropic.TextBlock => b.type === "text")
       .map((b) => b.text)
       .join("")
+    if (!text && stopReason === "refusal") {
+      text = REFUSED
+      yield { type: "text_delta", text }
+    }
 
     const promptTokens = final.usage.input_tokens
     const completionTokens = final.usage.output_tokens
@@ -171,7 +194,7 @@ export async function* anthropicStream(
 
     yield {
       type: "stop",
-      stopReason: mapStopReason(final.stop_reason),
+      stopReason,
       usage: {
         promptTokens,
         completionTokens,
@@ -180,6 +203,7 @@ export async function* anthropicStream(
       },
       toolUses,
       text,
+      content: toContent(final.content),
     }
   } catch (err) {
     yield { type: "error", message: err instanceof Error ? err.message : String(err) }

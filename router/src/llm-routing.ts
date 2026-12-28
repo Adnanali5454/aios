@@ -37,34 +37,34 @@ export const DEFAULT_ROUTING: Record<LLMTaskProfile, RoutingTarget> = {
   "chat-with-tools": {
     provider: "ollama-local",
     model: "qwen3.6:35b-a3b-32k",
-    fallbackModel: "claude-sonnet-4-6",
+    fallbackModel: "claude-sonnet-5-6",
   },
   // Local first; Claude is the cloud fallback when Ollama is down.
   "long-form-generation": {
     provider: "ollama-local",
     model: "qwen3.6:35b-a3b-32k",
-    fallbackModel: "claude-sonnet-4-6",
+    fallbackModel: "claude-sonnet-5-6",
   },
   "fast-extraction": {
     provider: "ollama-local",
     model: "qwen2.5:3b",
-    fallbackModel: "claude-haiku-4-5-20251001",
+    fallbackModel: "claude-haiku-5-5",
   },
   "short-form-copy": {
     provider: "ollama-local",
     model: "qwen3.6:35b-a3b-32k",
-    fallbackModel: "claude-haiku-4-5-20251001",
+    fallbackModel: "claude-haiku-5-5",
   },
   reasoning: {
     provider: "ollama-local",
     model: "qwen3.6:35b-a3b-32k",
-    fallbackModel: "claude-sonnet-4-6",
+    fallbackModel: "claude-sonnet-5-6",
   },
   // Vision-capable model for computer-use sessions.
   "computer-use": {
     provider: "anthropic",
-    model: "claude-sonnet-4-6",
-    fallbackModel: "claude-sonnet-4-6",
+    model: "claude-sonnet-5-6",
+    fallbackModel: "claude-sonnet-5-6",
   },
 }
 

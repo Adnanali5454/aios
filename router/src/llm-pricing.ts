@@ -1,7 +1,7 @@
 /**
  * Anthropic pricing table — used to compute cost_usd for llm_call_log.
  *
- * Last verified: 2026-05-19 against https://www.anthropic.com/pricing
+ * Last verified: 2026-12-28 against https://www.anthropic.com/pricing
  * Update this table when Anthropic changes prices.
  *
  * Local provider returns 0 (your own hardware).
@@ -13,16 +13,26 @@ import type { Provider } from "./llm-types"
 interface PricePoint {
   promptPerMillion: number
   completionPerMillion: number
+  /** Some models charge more for the whole call once the prompt passes this many tokens. */
+  long?: { above: number; promptPerMillion: number; completionPerMillion: number }
 }
 
+const p = (promptPerMillion: number, completionPerMillion: number): PricePoint => ({ promptPerMillion, completionPerMillion })
+
 const ANTHROPIC_PRICING: Record<string, PricePoint> = {
-  // Sonnet 4.6 — $3 / $15 per million tokens
-  "claude-sonnet-4-6": { promptPerMillion: 3.0, completionPerMillion: 15.0 },
-  // Haiku 4.5 — $1 / $5 per million tokens
-  "claude-haiku-4-5-20251001": { promptPerMillion: 1.0, completionPerMillion: 5.0 },
-  "claude-haiku-4-5": { promptPerMillion: 1.0, completionPerMillion: 5.0 },
-  // Opus 4.7 — kept for completeness in case routing rules promote calls
-  "claude-opus-4-7": { promptPerMillion: 15.0, completionPerMillion: 75.0 },
+  "claude-fable-5-2": p(8, 40),
+  "claude-opus-5-6": p(4, 20),
+  "claude-opus-5-5": p(4, 20),
+  "claude-opus-5": p(5, 25),
+  "claude-opus-4-8": p(5, 25),
+  "claude-opus-4-7": p(5, 25),
+  "claude-sonnet-5-6": p(2, 10),
+  "claude-sonnet-5-5": p(2, 10),
+  "claude-sonnet-5": p(2, 10),
+  "claude-sonnet-4-6": p(3, 15),
+  "claude-haiku-5-5": { ...p(0.1, 0.5), long: { above: 100_000, promptPerMillion: 0.5, completionPerMillion: 2.5 } },
+  "claude-haiku-4-5": p(1, 5),
+  "claude-haiku-4-5-20251001": p(1, 5),
 }
 
 export function calculateCost(
@@ -32,11 +42,12 @@ export function calculateCost(
   completionTokens: number
 ): number {
   if (provider === "ollama-local") return 0
-  const price = ANTHROPIC_PRICING[model]
-  if (!price) {
+  const listed = ANTHROPIC_PRICING[model]
+  if (!listed) {
     console.warn(`[llm-pricing] Unknown Anthropic model "${model}"; cost recorded as 0`)
     return 0
   }
+  const price = listed.long && promptTokens > listed.long.above ? listed.long : listed
   const promptCost = (promptTokens / 1_000_000) * price.promptPerMillion
   const completionCost = (completionTokens / 1_000_000) * price.completionPerMillion
   return Number((promptCost + completionCost).toFixed(6))

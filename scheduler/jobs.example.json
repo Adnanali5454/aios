@@ -1,5 +1,6 @@
 [
   { "name": "agent-schedules", "url": "http://127.0.0.1:3000/api/cron/agent-schedules", "everyMinutes": 1, "timeoutSeconds": 60 },
   { "name": "ear-hourly-digest", "url": "http://127.0.0.1:3000/api/cron/digest?kind=hourly", "everyMinutes": 60 },
-  { "name": "weekly-review", "url": "http://127.0.0.1:3000/api/cron/weekly-review", "everyMinutes": 1440, "days": [0] }
+  { "name": "weekly-review", "url": "http://127.0.0.1:3000/api/cron/weekly-review", "everyMinutes": 1440, "days": [0] },
+  { "name": "morning-plan", "agent": "chief-of-staff", "request": "Ask Ear what I owe people and what is due today. Give me the three things that matter most, and why.", "at": "07:30", "days": [1, 2, 3, 4, 5] }
 ]

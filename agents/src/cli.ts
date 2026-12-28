@@ -31,7 +31,8 @@ async function main(argv: string[]): Promise<number> {
     }
     const res = await runAgent({ root, slug, request, reasoning, onStep: (t) => t.startsWith("→") && console.error(t) })
     console.log(res.text)
-    return res.stopReason === "error" ? 1 : 0
+    if (res.stopReason === "max_loops" || res.stopReason === "max_cost") console.error(`stopped early: ${res.stopReason}`)
+    return res.stopReason === "error" || res.stopReason === "refusal" ? 1 : 0
   }
   console.error("usage: aios-agent list | run <slug> [--reasoning] <request>")
   return 2

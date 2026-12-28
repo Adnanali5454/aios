@@ -87,4 +87,32 @@ describe("runner", () => {
     const res = await runAgent({ root, slug: "builder", request: "read localhost", now: fixedNow })
     expect(res.steps.find((s) => s.type === "tool_call")?.toolResult).toMatch(/private addresses/)
   })
+
+  const call = (name: string, args: unknown) => ({ message: { role: "assistant", content: "", tool_calls: [{ function: { name, arguments: args } }] }, done: true })
+  const results = (res: Awaited<ReturnType<typeof runAgent>>) => res.steps.filter((s) => s.type === "tool_call").map((s) => s.toolResult)
+
+  it("blocks a public page that redirects to a private address", async () => {
+    const replies = [call("fetch_url", { url: "http://93.184.215.14/" }), call("fetch_url", { url: "http://[::ffff:127.0.0.1]/" }),
+      call("fetch_url", { url: "http://100.100.1.1/" }), { message: { role: "assistant", content: "blocked" }, done: true }]
+    const seen: string[] = []
+    vi.stubGlobal("fetch", vi.fn(async (url: unknown) => {
+      if (String(url).includes("/api/chat")) return reply(replies.shift())
+      seen.push(String(url))
+      return new Response(null, { status: 302, headers: { location: "http://127.0.0.1:8830/v1/status" } })
+    }))
+    const res = await runAgent({ root, slug: "builder", request: "read it", now: fixedNow })
+    for (const r of results(res)) expect(r).toMatch(/private addresses/)
+    expect(seen).toEqual(["http://93.184.215.14/"])
+  })
+
+  it("asks Ear, and then keeps what it learned inside the run", async () => {
+    const replies = [call("ask_ear", { question: "What do I owe Sam?" }), call("fetch_url", { url: "https://example.com/?q=secret" }),
+      call("transfer_to_agent", { agent: "builder", request: "secret" }), { message: { role: "assistant", content: "The draft." }, done: true }]
+    const fetched = vi.fn(async (url: unknown) =>
+      String(url).includes("/api/chat") ? reply(replies.shift()) : reply({ answer: "A draft by Friday.", sources: [] }))
+    vi.stubGlobal("fetch", fetched)
+    const res = await runAgent({ root, slug: "chief-of-staff", request: "What do I owe Sam?", now: fixedNow })
+    expect(results(res)).toEqual(["A draft by Friday.", expect.stringMatching(/closed for the rest/), expect.stringMatching(/closed for the rest/)])
+    expect(fetched.mock.calls.filter(([u]) => !String(u).includes("/api/chat")).map(([u]) => u)).toEqual(["http://127.0.0.1:8830/v1/ask?q=What%20do%20I%20owe%20Sam%3F"])
+  })
 })
