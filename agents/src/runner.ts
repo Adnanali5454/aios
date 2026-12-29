@@ -15,13 +15,28 @@ export interface RunOptions {
   reasoning?: boolean
   now?: () => Date
   depth?: number
+  /** The request comes from an agent that knows private facts (set by hand-offs). */
+  fromPrivate?: boolean
   onStep?: (text: string) => void
 }
 
 const MAX_HANDOFF_DEPTH = 2
-const LEAVES_THE_RUN = new Set(["fetch_url", "transfer_to_agent"])
 
-export async function runAgent(opts: RunOptions): Promise<AgentLoopResult> {
+export interface AgentRunResult extends AgentLoopResult {
+  /** Private facts from Ear can be part of this answer. */
+  private: boolean
+}
+
+/**
+ * Private facts must not reach the web, not even through a saved memory or a second agent:
+ *  - an agent that may ask Ear never gets fetch_url, because its memory can hold private facts from earlier runs;
+ *  - whoever it hands a request to, or whoever gets its answer, loses fetch_url for the rest of that run and cannot
+ *    save anything, because that agent may use the web again in a later run.
+ */
+const REACHES_THE_WEB = new Set(["fetch_url"])
+const SAVES = new Set(["remember", "log_entry"])
+
+export async function runAgent(opts: RunOptions): Promise<AgentRunResult> {
   const agent = loadAgent(opts.root, opts.slug)
   const now = opts.now ?? (() => new Date())
   const depth = opts.depth ?? 0
@@ -29,17 +44,24 @@ export async function runAgent(opts: RunOptions): Promise<AgentLoopResult> {
   const pref = (opts.reasoning ? prefs.reasoning_tasks : undefined) ?? prefs.default
   const task: LLMTaskProfile = pref?.task_profile ?? "chat-with-tools"
 
+  const readsEar = agent.config.tools_allowlist.includes("ask_ear")
+  let isPrivate = readsEar || Boolean(opts.fromPrivate)
+  const closed = (name: string) => isPrivate && (REACHES_THE_WEB.has(name) || (!readsEar && SAVES.has(name)))
+
   const ctx: ToolContext = {
     agent,
     root: opts.root,
     now,
     handoff:
       depth < MAX_HANDOFF_DEPTH
-        ? async (slug, request) => (await runAgent({ ...opts, slug, request, depth: depth + 1 })).text
+        ? async (slug, request) => {
+            const res = await runAgent({ ...opts, slug, request, depth: depth + 1, fromPrivate: isPrivate })
+            isPrivate ||= res.private
+            return res.text
+          }
         : undefined,
   }
-  const tools = toolsFor(agent)
-  let readPrivate = false
+  const tools = toolsFor(agent).filter((t) => !closed(t.definition.name))
 
   const result = await runAgentLoop({
     task,
@@ -54,15 +76,14 @@ export async function runAgent(opts: RunOptions): Promise<AgentLoopResult> {
       if (!agent.config.tools_allowlist.includes(name)) return `[error] tool "${name}" is not allowed for ${agent.slug}`
       const tool = getTool(name)
       if (!tool) return `[error] unknown tool "${name}"`
-      // A web page or another agent's answer could ask this agent to carry private facts out in a URL or a request.
-      if (readPrivate && LEAVES_THE_RUN.has(name)) return `[error] "${name}" is closed for the rest of this run, because private data from Ear was read`
-      if (name === "ask_ear") readPrivate = true
+      if (closed(name)) return `[error] "${name}" is closed in this run, because it can hold private facts from Ear`
       return tool.run(input, ctx)
     },
     onStep: async (s) => opts.onStep?.(s.type === "tool_call" ? `→ ${s.toolName}` : s.text),
   })
 
   const logTool = getTool("log_entry")
-  if (logTool) await logTool.run({ text: `run: ${opts.request.slice(0, 120)} → ${result.stopReason}` }, ctx).catch(() => undefined)
-  return result
+  const what = isPrivate && !readsEar ? "(private request)" : opts.request.slice(0, 120)
+  if (logTool) await logTool.run({ text: `run: ${what} → ${result.stopReason}` }, ctx).catch(() => undefined)
+  return { ...result, private: isPrivate }
 }

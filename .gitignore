@@ -5,6 +5,7 @@ dist/
 !.env.example
 .DS_Store
 agents/definitions/*/log/
+agents/definitions/*/memory.md
 __pycache__/
 *.pyc
 .venv/

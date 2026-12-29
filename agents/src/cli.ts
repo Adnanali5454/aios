@@ -7,14 +7,13 @@
  *   npx tsx agents/src/cli.ts run builder --reasoning "Review this architecture: ..."
  *
  * AIOS_AGENTS_DIR overrides the definitions folder (point it into your Obsidian vault to edit agents there).
+ * AIOS_AGENT_STATE overrides where memory and logs are written (default for the bundled agents: ~/.aios/agents).
  */
-import { dirname, join, resolve } from "node:path"
-import { fileURLToPath } from "node:url"
-import { listAgents } from "./definition"
+import { resolve } from "node:path"
+import { BUNDLED_AGENTS, listAgents } from "./definition"
 import { runAgent } from "./runner"
 
-const here = dirname(fileURLToPath(import.meta.url))
-const root = resolve(process.env.AIOS_AGENTS_DIR || join(here, "..", "definitions"))
+const root = resolve(process.env.AIOS_AGENTS_DIR || BUNDLED_AGENTS)
 
 async function main(argv: string[]): Promise<number> {
   const [cmd, slug, ...rest] = argv

@@ -44,10 +44,10 @@ registerTool({
     input_schema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
   },
   async run(input, ctx) {
-    const dir = join(ctx.agent.dir, "log")
-    mkdirSync(dir, { recursive: true })
+    const dir = join(ctx.agent.stateDir, "log")
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
     const now = ctx.now()
-    appendFileSync(join(dir, `${day(now)}.md`), `- ${now.toISOString().slice(11, 16)} ${str(input.text, 1000).replace(/\n/g, " ")}\n`)
+    appendFileSync(join(dir, `${day(now)}.md`), `- ${now.toISOString().slice(11, 16)} ${str(input.text, 1000).replace(/\n/g, " ")}\n`, { mode: 0o600 })
     return "logged"
   },
 })
@@ -61,7 +61,8 @@ registerTool({
   async run(input, ctx) {
     const fact = str(input.fact, 500).replace(/\n/g, " ").trim()
     if (!fact) return "[error] empty fact"
-    appendFileSync(join(ctx.agent.dir, "memory.md"), `\n- ${day(ctx.now())}: ${fact}`)
+    mkdirSync(ctx.agent.stateDir, { recursive: true, mode: 0o700 })
+    appendFileSync(join(ctx.agent.stateDir, "memory.md"), `\n- ${day(ctx.now())}: ${fact}`, { mode: 0o600 })
     return "remembered"
   },
 })
@@ -74,7 +75,7 @@ registerTool({
   },
   async run(input, ctx) {
     const d = /^\d{4}-\d{2}-\d{2}$/.test(String(input.date ?? "")) ? String(input.date) : day(ctx.now())
-    const p = join(ctx.agent.dir, "log", `${d}.md`)
+    const p = join(ctx.agent.stateDir, "log", `${d}.md`)
     return existsSync(p) ? readFileSync(p, "utf8").slice(-8000) : `(no log for ${d})`
   },
 })

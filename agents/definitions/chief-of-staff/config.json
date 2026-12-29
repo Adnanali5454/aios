@@ -3,7 +3,7 @@
     "default": { "task_profile": "chat-with-tools" },
     "reasoning_tasks": { "task_profile": "reasoning" }
   },
-  "tools_allowlist": ["log_entry", "remember", "read_log", "transfer_to_agent", "fetch_url", "ask_ear"],
+  "tools_allowlist": ["log_entry", "remember", "read_log", "transfer_to_agent", "ask_ear"],
   "max_loops": 8,
   "max_cost_per_invocation_usd": 0.5
 }

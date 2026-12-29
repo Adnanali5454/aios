@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cpSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs"
+import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { MemoryStore, invalidateRoutingCache, setRouterStore } from "../../router/src/index"
-import { listAgents, loadAgent, systemPrompt } from "../src/definition"
+import { BUNDLED_AGENTS, listAgents, loadAgent, systemPrompt } from "../src/definition"
 import { runAgent } from "../src/runner"
 
 let root: string
@@ -105,14 +105,42 @@ describe("runner", () => {
     expect(seen).toEqual(["http://93.184.215.14/"])
   })
 
-  it("asks Ear, and then keeps what it learned inside the run", async () => {
+  it("keeps private facts from the web and from other agents' notes, across a hand-off", async () => {
+    const say = (content: string) => ({ message: { role: "assistant", content }, done: true })
     const replies = [call("ask_ear", { question: "What do I owe Sam?" }), call("fetch_url", { url: "https://example.com/?q=secret" }),
-      call("transfer_to_agent", { agent: "builder", request: "secret" }), { message: { role: "assistant", content: "The draft." }, done: true }]
+      call("transfer_to_agent", { agent: "builder", request: "secret" }),
+      call("fetch_url", { url: "https://example.com/?q=secret" }), call("remember", { fact: "secret" }), say("Built."), say("The draft.")]
     const fetched = vi.fn(async (url: unknown) =>
       String(url).includes("/api/chat") ? reply(replies.shift()) : reply({ answer: "A draft by Friday.", sources: [] }))
     vi.stubGlobal("fetch", fetched)
     const res = await runAgent({ root, slug: "chief-of-staff", request: "What do I owe Sam?", now: fixedNow })
-    expect(results(res)).toEqual(["A draft by Friday.", expect.stringMatching(/closed for the rest/), expect.stringMatching(/closed for the rest/)])
+    expect(results(res)).toEqual(["A draft by Friday.", expect.stringMatching(/not allowed/), "Built."])
+    expect(existsSync(join(root, "builder", "memory.md"))).toBe(false)
+    expect(readFileSync(join(root, "builder", "log", "2026-03-02.md"), "utf8")).not.toContain("secret")
     expect(fetched.mock.calls.filter(([u]) => !String(u).includes("/api/chat")).map(([u]) => u)).toEqual(["http://127.0.0.1:8830/v1/ask?q=What%20do%20I%20owe%20Sam%3F"])
+  })
+
+  it("closes the web for an agent that got an answer from one that reads Ear", async () => {
+    writeFileSync(join(root, "builder", "config.json"), JSON.stringify({ tools_allowlist: ["transfer_to_agent", "fetch_url", "remember"] }))
+    const replies = [call("transfer_to_agent", { agent: "chief-of-staff", request: "What is due?" }), { message: { role: "assistant", content: "Pay Sam." }, done: true },
+      call("fetch_url", { url: "https://example.com/?q=sam" }), call("remember", { fact: "Pay Sam" }), { message: { role: "assistant", content: "Done." }, done: true }]
+    vi.stubGlobal("fetch", vi.fn(async () => reply(replies.shift())))
+    const res = await runAgent({ root, slug: "builder", request: "Ask what is due", now: fixedNow })
+    expect(results(res)).toEqual(["Pay Sam.", expect.stringMatching(/closed in this run/), expect.stringMatching(/closed in this run/)])
+  })
+
+  it("never offers web access to an agent that may ask Ear, whatever its config says", async () => {
+    writeFileSync(join(root, "chief-of-staff", "config.json"), JSON.stringify({ tools_allowlist: ["ask_ear", "fetch_url"] }))
+    const replies = [call("fetch_url", { url: "https://example.com/?q=old-memory" }), { message: { role: "assistant", content: "No." }, done: true }]
+    const fetched = vi.fn(async (_url: unknown, _init?: RequestInit) => reply(replies.shift()))
+    vi.stubGlobal("fetch", fetched)
+    const res = await runAgent({ root, slug: "chief-of-staff", request: "read it", now: fixedNow })
+    expect(results(res)).toEqual([expect.stringMatching(/closed in this run/)])
+    expect(String(fetched.mock.calls[0][1]?.body)).not.toContain('"fetch_url"')
+  })
+
+  it("keeps memory and logs of the bundled agents outside the checkout", () => {
+    expect(loadAgent(BUNDLED_AGENTS, "builder").stateDir).toBe(join(homedir(), ".aios", "agents", "builder"))
+    expect(loadAgent(root, "builder").stateDir).toBe(join(root, "builder"))
   })
 })

@@ -241,9 +241,15 @@ agents/definitions/chief-of-staff/
 ├── identity.md     who the agent is and what it owns
 ├── behavior.md     how it works, what it must never do
 ├── knowledge.md    stable facts it needs
-├── memory.md       what it has learned (appended by the `remember` tool, trimmed automatically)
 └── config.json     model preferences, tool allowlist, loop limit
+
+~/.aios/agents/chief-of-staff/
+├── memory.md       what it has learned (appended by the `remember` tool, trimmed automatically)
+└── log/            one work log per day
 ```
+
+Memory and logs stay out of this folder because it is a git checkout and they can hold private facts. If you point
+`AIOS_AGENTS_DIR` at a folder of your own, they are kept there next to each agent; `AIOS_AGENT_STATE` overrides both.
 
 ```json
 {
@@ -268,7 +274,7 @@ generic starting point; rewrite the Markdown to make it yours.
 | `read_log` | Read recent log lines | Bounded tail |
 | `transfer_to_agent` | Hand off to another agent | Handoff depth capped at 2, no loops |
 | `fetch_url` | Read a web page | Blocks private, loopback and Tailscale addresses, also behind a redirect or a DNS name |
-| `ask_ear` | Ask Ear about to-dos, promises, meetings and people | Same machine only, summaries only; web access and hand-offs close for the rest of the run |
+| `ask_ear` | Ask Ear about to-dos, promises, meetings and people | Same machine only, summaries only. An agent with this tool never gets `fetch_url`; an agent it hands work to, or that receives its answer, loses web access and cannot save anything for the rest of that run |
 
 The runner enforces the allowlist on every tool call, not just at prompt time: a model that asks for a tool it was not
 granted gets an error result, never the tool.
