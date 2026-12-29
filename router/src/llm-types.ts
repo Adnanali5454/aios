@@ -18,7 +18,7 @@ export type LLMTaskProfile =
 
 export type LLMDefaultMode = "normal" | "force-local" | "force-cloud" | "dry-run"
 
-export type StopReason = "end_turn" | "tool_use" | "max_tokens" | "stop_sequence" | "error"
+export type StopReason = "end_turn" | "tool_use" | "max_tokens" | "stop_sequence" | "refusal" | "error"
 
 /** Discriminated content blocks — mirror Anthropic's shape. */
 export type LLMTextBlock = { type: "text"; text: string }
@@ -34,7 +34,11 @@ export type LLMToolResultBlock = {
   content: string
   is_error?: boolean
 }
-export type LLMContentBlock = LLMTextBlock | LLMToolUseBlock | LLMToolResultBlock
+/** Claude's reasoning blocks. Opaque: hand them back unchanged with the tool results; other providers skip them. */
+export type LLMThinkingBlock =
+  | { type: "thinking"; thinking: string; signature: string }
+  | { type: "redacted_thinking"; data: string }
+export type LLMContentBlock = LLMTextBlock | LLMToolUseBlock | LLMToolResultBlock | LLMThinkingBlock
 
 export interface LLMMessage {
   role: "user" | "assistant" | "system"
@@ -126,6 +130,8 @@ export type LLMStreamEvent =
       usage: LLMUsage
       toolUses: LLMToolUse[]
       text: string
+      /** The whole turn, when the provider returns blocks that must be sent back unchanged (Claude's thinking). */
+      content?: LLMContentBlock[]
       /** llm_call_log row id for FK from agent_task_steps. Set by the orchestrator after the log write completes. */
       llmCallLogId?: number | null
     }

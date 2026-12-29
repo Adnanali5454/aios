@@ -6,6 +6,7 @@ import {
   getRoutingDecision,
   invalidateRoutingCache,
   runAgentLoop,
+  calculateCost,
   setRouterStore,
   DEFAULT_ROUTING,
 } from "../src/index"
@@ -121,5 +122,59 @@ describe("runAgentLoop", () => {
     expect(executor).toHaveBeenCalledOnce()
     expect(res.text).toContain("5")
     expect(res.steps.some((s) => s.type === "tool_call" && s.toolResult === "5")).toBe(true)
+  })
+})
+
+describe("Claude", () => {
+  const usage = { input_tokens: 1000, output_tokens: 100 }
+  const thinking = { type: "thinking", thinking: "", signature: "sig" }
+  const claude = (content: unknown[], stop_reason: string) =>
+    ollamaReply({ id: "m", type: "message", role: "assistant", model: "x", content, stop_reason, stop_sequence: null, usage })
+  // the SDK client keeps the fetch it was created with, so all tests share this one
+  let now: { replies: Response[]; sent: any[] }
+  const fetchOnce = async (_url: unknown, init: RequestInit) => {
+    now.sent.push(JSON.parse(String(init.body)))
+    return now.replies.shift()!
+  }
+  const run = (replies: Response[], extra: Record<string, unknown> = {}) => {
+    process.env.ANTHROPIC_API_KEY = "test"
+    store.mode = "force-cloud"
+    invalidateRoutingCache()
+    const sent: any[] = []
+    now = { replies, sent }
+    vi.stubGlobal("fetch", fetchOnce)
+    const executor = vi.fn(async () => "done")
+    const res = runAgentLoop({ task: "chat-with-tools", callerId: "t", temperature: 0.2, maxTokens: 500, executor,
+      messages: [{ role: "user", content: "go" }], tools: [{ name: "act", input_schema: { type: "object" } }], ...extra } as any)
+    return { res, sent, executor }
+  }
+  const act = { type: "tool_use", id: "t1", name: "act", input: {} }
+
+  it("hands thinking back unchanged and leaves out settings current models reject", async () => {
+    const { res, sent } = run([claude([thinking, act], "tool_use"), claude([{ type: "text", text: "ok" }], "end_turn")])
+    expect((await res).text).toBe("ok")
+    expect(sent[1].messages[1].content).toEqual([thinking, act])
+    expect(sent[0]).not.toHaveProperty("temperature")
+    expect(sent[0].max_tokens).toBeGreaterThan(500)
+  })
+
+  it("does not run a tool call that was cut off, and says so when a request is declined", async () => {
+    const cut = run([claude([act], "max_tokens")])
+    expect((await cut.res).stopReason).toBe("max_tokens")
+    expect(cut.executor).not.toHaveBeenCalled()
+    const declined = await run([claude([], "refusal")]).res
+    expect(declined).toMatchObject({ stopReason: "refusal", text: expect.stringContaining("declined") })
+  })
+
+  it("stops at the cost limit", async () => {
+    const { res, executor } = run([claude([act], "tool_use")], { maxCostUsd: 0.001 })
+    expect(await res).toMatchObject({ stopReason: "max_cost", costUsd: 0.003 })
+    expect(executor).toHaveBeenCalledOnce()
+  })
+
+  it("prices every default model, and long Haiku prompts at their own rate", () => {
+    for (const t of Object.values(DEFAULT_ROUTING)) expect(calculateCost("anthropic", t.fallbackModel, 1000, 1000)).toBeGreaterThan(0)
+    expect(calculateCost("anthropic", "claude-haiku-5-5", 100_000, 0)).toBe(0.01)
+    expect(calculateCost("anthropic", "claude-haiku-5-5", 200_000, 0)).toBe(0.1)
   })
 })

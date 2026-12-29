@@ -33,3 +33,23 @@ test("parseJobs rejects bad input with every problem listed", () => {
 test("defaults timeoutSeconds to 120", () => {
   assert.equal(parseJobs([{ name: "x", url: "http://x", everyMinutes: 5 }])[0].timeoutSeconds, 120)
 })
+
+test("a job with a time of day runs once a day, up to three hours late", () => {
+  const [plan] = parseJobs([{ name: "plan", agent: "chief-of-staff", request: "Plan my day", at: "07:30", days: [1] }])
+  const at = (h, m, d = 5) => new Date(2026, 0, d, h, m).getTime() // local time; 5 Jan 2026 was a Monday
+  const due = (now, last) => dueJobs(now, last ? { plan: last } : {}, [plan]).length === 1
+  assert.equal(due(at(7, 29)), false)
+  assert.equal(due(at(7, 30)), true)
+  assert.equal(due(at(7, 31), at(7, 30)), false)
+  assert.equal(due(at(10, 0), at(7, 30, -2)), true)
+  assert.equal(due(at(10, 31)), false)
+  assert.equal(due(at(7, 30, 6)), false)
+  assert.equal(plan.timeoutSeconds, 600)
+})
+
+test("agent jobs are validated", () => {
+  assert.throws(
+    () => parseJobs([{ name: "a", agent: "../x", at: "25:00", everyMinutes: 5 }]),
+    (e) => /folder name/.test(e.message) && /needs a request/.test(e.message) && /time like 07:30/.test(e.message) && /not both/.test(e.message),
+  )
+})

@@ -124,9 +124,9 @@ AIOS is a monorepo of four independent components. Use one, some or all of them.
 
 | Component | Language | What it does | Status |
 |---|---|---|---|
-| [`router/`](router) | TypeScript | One `callLLM()` for every model. Routes by task profile to local Ollama or Claude, falls back on error, prices and logs every call | Tested (11 tests) |
-| [`agents/`](agents) | TypeScript | File-based agents (identity, behavior, knowledge, memory) with a tool allowlist, handoffs and a CLI | Tested (8 tests) |
-| [`scheduler/`](scheduler) | Node.js, zero deps | Minute-level job runner plus a watchdog that repairs Docker, Postgres, the web server and the tunnel in order | Tested (4 tests) |
+| [`router/`](router) | TypeScript | One `callLLM()` for every model. Routes by task profile to local Ollama or Claude, falls back on error, prices and logs every call | Tested (15 tests) |
+| [`agents/`](agents) | TypeScript | File-based agents (identity, behavior, knowledge, memory) with a tool allowlist, handoffs and a CLI | Tested (10 tests) |
+| [`scheduler/`](scheduler) | Node.js, zero deps | Minute-level job runner plus a watchdog that repairs Docker, Postgres, the web server and the tunnel in order | Tested (6 tests) |
 | [`ear/`](ear) | Python, Swift, Kotlin | Always-on private capture: Android app and Mac app send encrypted audio to the home server, which transcribes, identifies speakers, extracts commitments and writes distilled notes | Runs in production on the reference setup |
 
 ## Architecture
@@ -241,9 +241,15 @@ agents/definitions/chief-of-staff/
 ├── identity.md     who the agent is and what it owns
 ├── behavior.md     how it works, what it must never do
 ├── knowledge.md    stable facts it needs
-├── memory.md       what it has learned (appended by the `remember` tool, trimmed automatically)
 └── config.json     model preferences, tool allowlist, loop limit
+
+~/.aios/agents/chief-of-staff/
+├── memory.md       what it has learned (appended by the `remember` tool, trimmed automatically)
+└── log/            one work log per day
 ```
+
+Memory and logs stay out of this folder because it is a git checkout and they can hold private facts. If you point
+`AIOS_AGENTS_DIR` at a folder of your own, they are kept there next to each agent; `AIOS_AGENT_STATE` overrides both.
 
 ```json
 {
@@ -267,7 +273,8 @@ generic starting point; rewrite the Markdown to make it yours.
 | `remember` | Save a durable fact to `memory.md` | Memory is trimmed to a size budget |
 | `read_log` | Read recent log lines | Bounded tail |
 | `transfer_to_agent` | Hand off to another agent | Handoff depth capped at 2, no loops |
-| `fetch_url` | Read a web page | Blocks private and loopback addresses (SSRF guard) |
+| `fetch_url` | Read a web page | Blocks private, loopback and Tailscale addresses, also behind a redirect or a DNS name |
+| `ask_ear` | Ask Ear about to-dos, promises, meetings and people | Same machine only, summaries only. An agent with this tool never gets `fetch_url`; an agent it hands work to, or that receives its answer, loses web access and cannot save anything for the rest of that run |
 
 The runner enforces the allowlist on every tool call, not just at prompt time: a model that asks for a tool it was not
 granted gets an error result, never the tool.
@@ -287,9 +294,13 @@ Two zero-dependency Node scripts meant to be run by launchd.
   ```json
   [
     { "name": "agent-schedules", "url": "http://127.0.0.1:3000/api/cron/agent-schedules", "everyMinutes": 1, "timeoutSeconds": 60 },
-    { "name": "weekly-review",   "url": "http://127.0.0.1:3000/api/cron/weekly-review",   "everyMinutes": 1440, "days": [0] }
+    { "name": "weekly-review",   "url": "http://127.0.0.1:3000/api/cron/weekly-review",   "everyMinutes": 1440, "days": [0] },
+    { "name": "morning-plan",    "agent": "chief-of-staff", "request": "Ask Ear what is due today and plan my day.", "at": "07:30", "days": [1, 2, 3, 4, 5] }
   ]
   ```
+
+  A job with an `agent` runs that agent and saves its answer in `~/.aios/reports/`. `at` is a time on this machine's
+  clock; after a sleep the job still runs up to three hours late.
 
 - **`watchdog.js`** runs every two minutes and walks the dependency chain in order (Docker Desktop, the Postgres
   container, the web server, the tunnel, the public URL when one is configured in `~/.aios/watchdog.json`), repairing the
@@ -389,7 +400,7 @@ Details: [docs/CONTROL_PANEL.md](docs/CONTROL_PANEL.md).
 
 ```bash
 npm run typecheck                                   # router + agents, strict TypeScript
-npm test                                            # 11 router + 8 agents + 4 scheduler tests
+npm test                                            # 15 router + 10 agents + 6 scheduler tests
 python3 -m py_compile $(git ls-files 'ear/**/*.py') # every Python module compiles
 ```
 
@@ -426,7 +437,6 @@ If something here blocks you, [open an issue](https://github.com/Adnanali5454/ai
 ## Roadmap
 
 - One-command installer for a fresh Mac (Ollama, LaunchAgents, Tailscale serve, encrypted volume).
-- Agent schedules declared in `config.json` and executed by the scheduler.
 - Linux support for the server side (systemd units instead of launchd).
 - A shared web control panel for router rules, the call log and agent runs.
 
